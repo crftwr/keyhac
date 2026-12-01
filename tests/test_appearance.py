@@ -181,7 +181,7 @@ def test_the_tray_menu_chooses_and_ticks(console, monkeypatch):
     keymap = console._keymap
     keymap.edit_config = keymap.configure = lambda: None
     backend = console.backend
-    backend.show_main_window = backend.quit = lambda: None
+    console.show_window = backend.quit = lambda: None
 
     tray.install_tray(console, keymap, console._hook)
     _title, menu, _tooltip, _image = backend.tray_calls[-1]
