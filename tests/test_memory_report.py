@@ -344,9 +344,6 @@ class TestTheMenuInTheTray:
         def __init__(self):
             self.menu = None
 
-        def show_main_window(self):
-            pass
-
         def quit(self):
             pass
 
@@ -357,6 +354,9 @@ class TestTheMenuInTheTray:
         def __init__(self, backend):
             self.backend = backend
             self.state_listeners = []
+
+        def show_window(self):
+            pass
 
         def mcp_timeout_disabled(self):
             return False

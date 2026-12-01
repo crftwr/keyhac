@@ -16,13 +16,14 @@ class _Console:
     def __init__(self):
         self.backend = MemoryBackend(width=20, height=5)
         self.shown = 0
-        self.backend.show_main_window = lambda: setattr(
-            self, "shown", self.shown + 1)
+
+    def show_window(self):
+        self.shown += 1
 
 
 def _indicator():
     console = _Console()
-    items = (MenuItem("Open Console", on_select=console.backend.show_main_window),)
+    items = (MenuItem("Open Console", on_select=console.show_window),)
     return console, tray._TrayIndicator(console, items)
 
 

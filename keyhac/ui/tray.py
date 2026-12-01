@@ -86,7 +86,7 @@ def install_tray(console, keymap, hook) -> None:
     memory_reports.start_history()
 
     items = (
-        MenuItem("Open Console", on_select=console.backend.show_main_window),
+        MenuItem("Open Console", on_select=console.show_window),
         MenuItem("Edit Config", on_select=keymap.edit_config),
         MenuItem("Reload Config", on_select=keymap.configure),
         SEPARATOR,
@@ -212,7 +212,7 @@ class _TrayIndicator:
             top.append(MenuItem(
                 f"{unread} unread error{'s' if unread != 1 else ''} — "
                 f"Open Console",
-                on_select=self._console.backend.show_main_window))
+                on_select=self._console.show_window))
         menu = Menu(*top, *([SEPARATOR] if top else []), *self._items)
 
         tooltip = "Keyhac"

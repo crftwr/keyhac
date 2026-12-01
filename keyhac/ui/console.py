@@ -134,9 +134,11 @@ class ConsoleWindow:
 
         # start_hidden / is_main_window_visible shipped together in puikit
         # (PR #84); on an older puikit the console simply always starts
-        # visible and nothing is persisted.
+        # visible and nothing is persisted. PuiKit 1.39 moved visibility to
+        # Backend.main_window (the Backend's own calls are deprecated).
         from puikit.backend import Backend
-        self._visibility_api = hasattr(Backend, "is_main_window_visible")
+        self._visibility_api = (hasattr(Backend, "main_window")
+                                or hasattr(Backend, "is_main_window_visible"))
         visible = True
         if settings is not None and self._visibility_api:
             visible = bool(settings.get("console_visible", True))
@@ -261,6 +263,37 @@ class ConsoleWindow:
     # ------------------------------------------------------------------
     # Lifecycle (main() drives the loop)
 
+
+    # --- the console window: PuiKit's main window ------------------------------
+    # PuiKit 1.39 hands it out as Backend.main_window and deprecates the
+    # Backend's own show_main_window / is_main_window_visible /
+    # is_main_window_active (removed in 2.0); before 1.39 only those exist.
+
+    def show_window(self) -> None:
+        """Bring the console window up (the tray's Open Console)."""
+        main = getattr(self.backend, "main_window", None)
+        if main is not None:
+            main.show()
+        else:
+            self.backend.show_main_window()
+
+    def window_visible(self) -> bool:
+        """The console window is shown (True on a PuiKit that cannot say)."""
+        main = getattr(self.backend, "main_window", None)
+        if main is not None:
+            return main.is_visible()
+        if hasattr(self.backend, "is_main_window_visible"):
+            return self.backend.is_main_window_visible()
+        return True
+
+    def window_active(self) -> bool:
+        """The console window is shown and taking keys now; a PuiKit without
+        window activation answers with visibility."""
+        main = getattr(self.backend, "main_window", None)
+        if main is not None:
+            return main.is_active()
+        active = getattr(self.backend, "is_main_window_active", None)
+        return active() if active is not None else self.window_visible()
     def open(self) -> None:
         self.backend.open()
         self._apply_theme()
@@ -327,14 +360,8 @@ class ConsoleWindow:
 
         # Seen means the console is the window in use - shown *and* active.
         # Merely visible is not enough: an open console covered by other
-        # windows has not been read. A PuiKit without is_main_window_active
-        # falls back to visibility.
-        active = getattr(self.backend, "is_main_window_active", None)
-        if active is not None:
-            seen_now = active()
-        else:
-            seen_now = (self.backend.is_main_window_visible()
-                        if self._visibility_api else True)
+        # windows has not been read.
+        seen_now = self.window_active()
         for text, level in self._console.pull_lines():
             self._append_line(text, level)
             changed = True
@@ -388,7 +415,7 @@ class ConsoleWindow:
             # window is also hidden/shown from outside this class — the close
             # button, the tray menu). Settings.set() no-ops when unchanged.
             if self._settings is not None and self._visibility_api:
-                visible = self.backend.is_main_window_visible()
+                visible = self.window_visible()
                 if visible != self._last_visible:
                     self._last_visible = visible
                     self._settings.set("console_visible", visible)
