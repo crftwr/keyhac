@@ -88,9 +88,11 @@ dependencies = [
     # show_main_window / is_main_window_visible / is_main_window_active are
     # deprecated there (to go in 2.0).
     "puikit>=1.39.0",
-    'pyobjc-framework-Cocoa>=10; sys_platform == "darwin"',
-    'pyobjc-framework-Quartz>=10; sys_platform == "darwin"',
-    'pyobjc-framework-ApplicationServices>=10; sys_platform == "darwin"',
+    # 13.1: a Python CGEventTap callback no longer leaks every event it
+    # returns (ronaldoussoren/pyobjc#695) - each keystroke passed through.
+    'pyobjc-framework-Cocoa>=13.1; sys_platform == "darwin"',
+    'pyobjc-framework-Quartz>=13.1; sys_platform == "darwin"',
+    'pyobjc-framework-ApplicationServices>=13.1; sys_platform == "darwin"',
     # HTTPS verified by the OS - Security.framework on macOS, CryptoAPI on
     # Windows - instead of OpenSSL against a static PEM file, so a revoked
     # certificate is refused and Keychain / certificate-store roots are
