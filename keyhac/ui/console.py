@@ -133,7 +133,7 @@ class ConsoleWindow:
         self.state_listeners = []
 
         # start_hidden and the main window's visibility are in every PuiKit
-        # Keyhac takes (the floor is 1.39.0, for Backend.main_window).
+        # Keyhac takes (Backend.main_window arrived in 1.39.0, below the floor).
         self._visibility_api = True
         visible = True
         if settings is not None and self._visibility_api:
