@@ -87,7 +87,12 @@ dependencies = [
     # asks about its window through it, since the Backend's own
     # show_main_window / is_main_window_visible / is_main_window_active are
     # deprecated there (to go in 2.0).
-    "puikit>=1.39.0",
+    # 1.55.0 because 1.53.0 and 1.54.0 cannot load the Windows backend: it
+    # read Shader before importing it, a NameError on import (puikit#320), so
+    # Keyhac's UI does not start on Windows with either. The same release
+    # detaches a closed macOS window from its view, which could crash when a
+    # window opened and closed before an event was pumped (puikit#195).
+    "puikit>=1.55.0",
     # 13.1: a Python CGEventTap callback no longer leaks every event it
     # returns (ronaldoussoren/pyobjc#695) - each keystroke passed through.
     'pyobjc-framework-Cocoa>=13.1; sys_platform == "darwin"',
