@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from keyhac.core import capture, log
+from keyhac.core.runtime import Runtime
 
 logger = log.getLogger("Action")
 
@@ -171,8 +172,7 @@ class ThreadedAction:
     @property
     def keymap(self):
         """The running Keymap, so an action need not import and look it up."""
-        from keyhac.core.keymap import Keymap
-        return Keymap.get_instance()
+        return Runtime.get_instance()
 
     @property
     def ui(self):
@@ -187,10 +187,9 @@ class ThreadedAction:
         return f"{type(self).__name__}()"
 
     def __call__(self):
-        from keyhac.core.keymap import Keymap
-        keymap = Keymap.get_instance()
+        runtime = Runtime.get_instance()
 
-        with keymap._lock:
+        with runtime._lock:
             self.starting()
 
         future = ThreadedAction.thread_pool.submit(self._run_tracked)
@@ -289,11 +288,10 @@ class ThreadedAction:
         path = getattr(module, "__file__", None)
         if not path:
             return repr(self)
-        from keyhac.core.keymap import Keymap
-        keymap = Keymap.get_instance()
+        runtime = Runtime.get_instance()
         # None in library and test use, where there is no configuration
         # directory to be inside of.
-        directory = getattr(keymap, "extensions_dir", None) if keymap else None
+        directory = getattr(runtime, "extensions_dir", None) if runtime else None
         if not directory:
             return repr(self)
         try:
@@ -308,14 +306,12 @@ class ThreadedAction:
         # the event-loop thread so it joins starting() there instead of
         # landing wherever run() happened to end.  Unwired (library use,
         # tests) call_on_main_thread runs it inline, as this always did.
-        from keyhac.core.keymap import Keymap
-        Keymap.get_instance().call_on_main_thread(lambda: self._finish(future))
+        Runtime.get_instance().call_on_main_thread(lambda: self._finish(future))
 
     def _finish(self, future):
         try:
             result = future.result()
-            from keyhac.core.keymap import Keymap
-            with Keymap.get_instance()._lock:
+            with Runtime.get_instance()._lock:
                 self.finished(result)
         except ActionCancelled:
             # Needs its own arm: BaseException would otherwise sail past the
@@ -373,8 +369,7 @@ class LaunchApplication(ThreadedAction):
 
     def run(self):
         """lazydocs: ignore"""
-        from keyhac.core.keymap import Keymap
-        Keymap.get_instance().app_control.launch(self.app_name)
+        Runtime.get_instance().app_control.launch(self.app_name)
 
     def __repr__(self):
         return f'LaunchApplication("{self.app_name}")'
@@ -444,12 +439,11 @@ class InputText:
         self.text = text
 
     def __call__(self):
-        from keyhac.core.keymap import Keymap
-        keymap = Keymap.get_instance()
+        runtime = Runtime.get_instance()
         # Through the input context so held modifiers are released around the
         # text and restored after (issue #2: with the triggering modifier still
         # physically down, the injected events became system shortcuts).
-        with keymap.get_input_context() as ctx:
+        with runtime.get_input_context() as ctx:
             ctx.send_text(self.text)
 
     def __repr__(self):

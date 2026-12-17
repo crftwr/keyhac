@@ -47,12 +47,19 @@ Rules:
   unit-testable.
 - `keyhac.ui` imports PuiKit only.
 - `keyhac.platform.win` / `.mac` are the *only* modules touching ctypes/PyObjC.
+- `Runtime` (`core/runtime.py`) holds the platform services, the engine lock and the
+  main-thread dispatcher; `Keymap` derives from it and adds the key tables. The
+  element and action layers (`ui`, `act`, `fill`, `wait`, `action`) and the platform
+  layer use the Runtime and never import `core/keymap.py`, so an application without
+  key tables can drive the desktop with them. `tests/test_runtime.py` holds that line;
+  its one exception is the keystroke-recording actions in `core/action.py`.
 
 ## Module map
 
 | Module | Contents | Ported from |
 |---|---|---|
 | `core/keymap.py` | `Keymap` singleton: key tables, modifier state machine, one-shot logic, multi-stroke state, replace_key/define_modifier, dispatch | keyhac-mac `keyhac_main.py` + keyhac-win modifier engine (`keyhac_keymap.py`) |
+| `core/runtime.py` | `Runtime`, the base of `Keymap`: platform services, engine lock, main-thread dispatch, window / IME / clipboard access, input contexts | split out of `core/keymap.py` |
 | `core/key.py` | `KeyCondition`, `KeyTable`, key-expression parser, portable key names | keyhac-mac `keyhac_key.py`; hash/eq semantics from keyhac-win (`__hash__` = vk only; `__eq__` does L/R-agnostic modifier match) |
 | `core/vk.py` | Portable key-name ↔ per-OS virtual-key tables, layout variants (US/JIS) | both (`keyhac_const.py`, `str_vk_table_*`) |
 | `core/focus.py` | `FocusCondition`: portable `app`/`title` match + per-OS extras + `custom_condition_func` | keyhac-mac `keyhac_focus.py` + keyhac-win `WindowKeymap.check` |

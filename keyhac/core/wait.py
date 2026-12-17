@@ -15,7 +15,7 @@ HOW THE WAIT IS SPENT.  A condition that reads UI elements has to run on the
 thread that owns the event loop, which is not the thread calling wait_for -
 the whole point is that the caller is a ThreadedAction.run() worker, because a
 key press must return control immediately (§12).  Each poll therefore hands the
-condition to keymap.call_on_main_thread and blocks for its answer.  Polling
+condition to runtime.call_on_main_thread and blocks for its answer.  Polling
 starts fast and backs off: a modal that opens in 30 ms is caught in 30 ms,
 while a ten-minute job costs a check every quarter second rather than a
 thousand tree walks a minute.
@@ -44,6 +44,7 @@ from typing import Any, Callable
 
 from keyhac.core import log
 from keyhac.core.action import ActionCancelled, current_action
+from keyhac.core.runtime import Runtime
 from keyhac.core.uitree import UINode, Unresponsive, find_element, get_ui_tree
 
 logger = log.getLogger("Wait")
@@ -80,11 +81,9 @@ def on_loop_thread() -> bool:
     False when no loop is wired at all (library use, tests), because then
     nothing can be blocked by running work inline.
     """
-    from keyhac.core.keymap import Keymap
-
-    keymap = Keymap.get_instance()
-    return (keymap is not None
-            and keymap._main_thread_dispatcher is not None
+    runtime = Runtime.get_instance()
+    return (runtime is not None
+            and runtime._main_thread_dispatcher is not None
             and threading.current_thread() is threading.main_thread())
 
 
@@ -105,10 +104,8 @@ def evaluate_on_main_thread(func: Callable[[], Any], timeout: float = 5.0) -> An
     places.  Dispatching to ourselves and then waiting would deadlock, and
     refusing outright would make such helpers uncomposable.
     """
-    from keyhac.core.keymap import Keymap
-
-    keymap = Keymap.get_instance()
-    if keymap is None or keymap._main_thread_dispatcher is None:
+    runtime = Runtime.get_instance()
+    if runtime is None or runtime._main_thread_dispatcher is None:
         return func()
     if threading.current_thread() is threading.main_thread():
         return func()
@@ -124,7 +121,7 @@ def evaluate_on_main_thread(func: Callable[[], Any], timeout: float = 5.0) -> An
         finally:
             done.set()
 
-    keymap.call_on_main_thread(call)
+    runtime.call_on_main_thread(call)
     if not done.wait(timeout):
         raise WaitTimeout(
             f"the event loop did not run a UI read within {timeout}s "

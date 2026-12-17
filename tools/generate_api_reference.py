@@ -38,6 +38,7 @@ are what you want when you mean them; a *continuation* line that begins that
 way silently splits the entry it belongs to. Wrap those lines differently.
 """
 
+import inspect
 import os
 import sys
 
@@ -48,6 +49,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import keyhac
 from keyhac.core.api_marks import deprecated_alias
+from keyhac.core.runtime import Runtime
 from keyhac.platform.base import Window
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -154,6 +156,15 @@ def _drop_deprecated_aliases():
                     delattr(obj, member)
 
 
+def _adopt_runtime_members():
+    """Document what Keymap inherits from Runtime as Keymap's own. lazydocs skips a
+    member defined in another module, and Runtime is not a name a config meets.
+    Only this process sees the change."""
+    for raw in vars(Runtime).values():
+        if inspect.isfunction(raw):
+            raw.__module__ = keyhac.Keymap.__module__
+
+
 def _resolve(name):
     """The object a name in API_NAMES refers to.
 
@@ -216,6 +227,7 @@ def main() -> int:
     check = "--check" in sys.argv[1:]
     failed = 0
     _drop_deprecated_aliases()
+    _adopt_runtime_members()
     for filename, names_key, header_key in DOCUMENTS:
         names = ACTION_API_NAMES if names_key else API_NAMES
         header = ACTION_HEADER if header_key else HEADER

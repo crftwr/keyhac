@@ -1007,3 +1007,26 @@ def _first_name(*candidates) -> tuple[str | None, str | None]:
         if text:
             return str(text), source
     return None, None
+
+
+def read_attributes(element, names):
+    """The named attributes of one element, in as few round trips as the
+    platform allows.
+
+    An element that can answer them together does; anything else - a fake in
+    a test, an element from a platform layer written before this existed - is
+    asked one at a time and gives back the same dict.
+    """
+    batched = getattr(element, "get_attribute_values", None)
+    if batched is not None:
+        try:
+            return batched(list(names))
+        except Exception:
+            return {}
+    got = {}
+    for name in names:
+        try:
+            got[name] = element.get_attribute_value(name)
+        except Exception:
+            got[name] = None
+    return got

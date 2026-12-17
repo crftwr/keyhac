@@ -29,6 +29,7 @@ from keyhac.core.const import MODKEY_ALT, MODKEY_SHIFT
 from keyhac.core.focus import match_window_fields
 from keyhac.core.keymap import Keymap
 from keyhac.core.source import CandidateSource
+from keyhac.core.uitree import read_attributes
 from keyhac.core import log
 
 logger = log.getLogger("CandidateSource")
@@ -542,29 +543,6 @@ _MENU_ITEM_ATTRS = ("AXEnabled", "IsEnabled", "AXMenuItemCmdChar",
                     "AXMenuItemCmdVirtualKey", "AXMenuItemCmdModifiers")
 
 
-def _read(element, names):
-    """The named attributes of one element, in as few round trips as the
-    platform allows.
-
-    An element that can answer them together does; anything else - a fake in
-    a test, an element from a platform layer written before this existed - is
-    asked one at a time and gives back the same dict.
-    """
-    batched = getattr(element, "get_attribute_values", None)
-    if batched is not None:
-        try:
-            return batched(list(names))
-        except Exception:
-            return {}
-    got = {}
-    for name in names:
-        try:
-            got[name] = element.get_attribute_value(name)
-        except Exception:
-            got[name] = None
-    return got
-
-
 def _walk_menu(node, path, depth):
     """Yield a menu tree's leaves, keeping the path to each.
 
@@ -610,7 +588,7 @@ def _walk_menu(node, path, depth):
         if not title:
             continue
         # Only a leaf is ever offered, so only a leaf pays for this read.
-        values = _read(child, _MENU_ITEM_ATTRS)
+        values = read_attributes(child, _MENU_ITEM_ATTRS)
         if not _enabled_from(values):
             continue
         yield Candidate(
@@ -636,7 +614,7 @@ def _menu_enabled(element) -> bool:
     """A disabled item is unchoosable, so it is not offered.  Unknown counts
     as enabled: a platform that does not say must not silently empty the
     list."""
-    return _enabled_from(_read(element, ("AXEnabled", "IsEnabled")))
+    return _enabled_from(read_attributes(element, ("AXEnabled", "IsEnabled")))
 
 
 def _enabled_from(values) -> bool:
@@ -673,7 +651,7 @@ def _menu_shortcut(element) -> str:
     goes through Keyhac's own name table.  The shortcut then reads in exactly
     the spelling a config would write it in.
     """
-    return _shortcut_from(_read(
+    return _shortcut_from(read_attributes(
         element, ("AXMenuItemCmdChar", "AXMenuItemCmdVirtualKey",
                   "AXMenuItemCmdModifiers")))
 

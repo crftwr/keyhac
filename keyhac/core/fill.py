@@ -49,6 +49,7 @@ import time
 from typing import Any, Iterable
 
 from keyhac.core import log
+from keyhac.core.runtime import Runtime
 from keyhac.core.uitree import StaleElement, UINode
 from keyhac.core.wait import WaitTimeout, on_loop_thread, wait_for
 
@@ -112,11 +113,6 @@ def _element(target):
     return target.element if isinstance(target, UINode) else target
 
 
-def _keymap():
-    from keyhac.core.keymap import Keymap
-    return Keymap.get_instance()
-
-
 # -- clipboard ---------------------------------------------------------------
 
 #: Held across the whole save/write/restore, because that sequence is the one
@@ -147,8 +143,8 @@ def preserve_clipboard():
     ```
     """
     with _clipboard_lock:
-        keymap = _keymap()
-        clipboard = keymap.clipboard if keymap else None
+        runtime = Runtime.get_instance()
+        clipboard = runtime.clipboard if runtime else None
         saved = None
         snapshot = None
         concealed = False
@@ -305,8 +301,8 @@ def _focused_element():
     The same door `UI.focused` uses - get_focused_element(), not get_focus(),
     since the frozen hook-time answer is not what an action is asking.
     """
-    keymap = _keymap()
-    provider = getattr(keymap, "_focus_provider", None) if keymap else None
+    runtime = Runtime.get_instance()
+    provider = getattr(runtime, "_focus_provider", None) if runtime else None
     getter = getattr(provider, "get_focused_element", None)
     if getter is None:
         return None
@@ -428,8 +424,8 @@ def _write(element, text: str, method: str, clear: bool) -> None:
 
 
 def _select_all(ctx) -> None:
-    keymap = _keymap()
-    ctx.send_key("Cmd-A" if keymap and keymap.platform == "mac" else "Ctrl-A")
+    runtime = Runtime.get_instance()
+    ctx.send_key("Cmd-A" if runtime and runtime.platform == "mac" else "Ctrl-A")
 
 
 def _paste(text: str, clear: bool, confirm, settle: bool = False) -> bool:
@@ -443,16 +439,16 @@ def _paste(text: str, clear: bool, confirm, settle: bool = False) -> bool:
     to wait on, so the hold becomes a fixed PASTE_SETTLE rather than nothing at
     all.  It is a weaker guarantee than confirm() and the caller is told so.
     """
-    keymap = _keymap()
-    clipboard = keymap.clipboard if keymap else None
+    runtime = Runtime.get_instance()
+    clipboard = runtime.clipboard if runtime else None
     if clipboard is None:
         raise RuntimeError("no clipboard available for the paste method")
     with preserve_clipboard():
         clipboard.set_text(text)
-        with keymap.get_input_context() as ctx:
+        with runtime.get_input_context() as ctx:
             if clear:
                 _select_all(ctx)
-            ctx.send_key("Cmd-V" if keymap.platform == "mac" else "Ctrl-V")
+            ctx.send_key("Cmd-V" if runtime.platform == "mac" else "Ctrl-V")
         if settle:
             logger.warning(
                 f"pasting without verification: holding the clipboard "
@@ -464,10 +460,10 @@ def _paste(text: str, clear: bool, confirm, settle: bool = False) -> bool:
 
 
 def _type(text: str, clear: bool) -> None:
-    keymap = _keymap()
-    if keymap is None:
-        raise RuntimeError("no keymap available for the keys method")
-    with keymap.get_input_context() as ctx:
+    runtime = Runtime.get_instance()
+    if runtime is None:
+        raise RuntimeError("no runtime available for the keys method")
+    with runtime.get_input_context() as ctx:
         if clear:
             _select_all(ctx)
         ctx.send_text(text)

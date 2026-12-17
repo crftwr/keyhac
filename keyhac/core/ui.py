@@ -46,7 +46,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from keyhac.core import log
-from keyhac.core.uitree import UINode, get_ui_tree
+from keyhac.core.uitree import UINode, get_ui_tree, read_attributes
 
 logger = log.getLogger("UI")
 
@@ -458,9 +458,7 @@ def _enabled(element) -> bool | None:
     """Whether the platform says `element` can be used, or None when it does
     not say. Not `sources._enabled_from`, which counts unknown as enabled for
     a list that must not empty itself: here unknown has to stay unknown."""
-    from keyhac.core.sources import _read
-
-    values = _read(element, ("AXEnabled", "IsEnabled"))
+    values = read_attributes(element, ("AXEnabled", "IsEnabled"))
     for attribute in ("AXEnabled", "IsEnabled"):
         value = values.get(attribute)
         if value is not None:
