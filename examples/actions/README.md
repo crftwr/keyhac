@@ -244,7 +244,7 @@ rather than falling back to something sensible.
 action — `get_action_names()` returned `[]` — and has no value, so neither
 selecting a tab nor asking which tab was current was expressible. That is a
 platform gap rather than an action's problem, and it was fixed by adding the
-`SelectionItem` pattern to `keyhac/platform/win/uielement.py`, pinned against
+`SelectionItem` pattern to `desktop_io/platform/win/uielement.py`, pinned against
 `TCM_GETCURSEL` in `tests/test_win_focus.py`. **Porting an action is a good way
 to find holes in the element API**, which is an argument for doing it early
 rather than once.
@@ -338,7 +338,7 @@ it.
     says, the detail by its position in the dialog.
 29. **`set_checked()` read every Edge checkbox as unchecked.** A Chromium
     checkbox implements Value as well as Toggle, and Value is always `""`;
-    `keyhac/core/fill.py` fell back to `ToggleState` only for a *missing*
+    `desktop_io/fill.py` fell back to `ToggleState` only for a *missing*
     value, so the press worked and the read-back said it had not. A library
     bug affecting every Chromium checkbox, found by an example - fixed, with a
     test.

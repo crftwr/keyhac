@@ -1,4 +1,4 @@
-"""Portable tree traversal and search (keyhac/core/uitree.py).
+"""Portable tree traversal and search (desktop_io/uitree.py).
 
 Runs on every platform: the element protocol get_ui_tree() consumes is
 children() / describe() / identity_key(), so a fake element exercises all of

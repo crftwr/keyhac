@@ -30,7 +30,7 @@ import time
 import tracemalloc
 
 from keyhac.core import diagnostics, log
-from keyhac.platform.base import ProcessMemory
+from desktop_io.platform.base import ProcessMemory
 
 logger = log.getLogger("Memory")
 
@@ -140,8 +140,8 @@ def _short_path(path: str) -> str:
 def keyhac_stores(keymap) -> list:
     """What Keyhac itself holds on to, as (name, callable returning a text).
     Each is bounded by design; a number here far from its bound is the finding."""
-    from keyhac.core import capture
-    from keyhac.core.action import ThreadedAction
+    from desktop_io import capture
+    from desktop_io.action import ThreadedAction
 
     def clipboard() -> str:
         history = keymap.clipboard_history

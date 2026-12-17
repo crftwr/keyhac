@@ -304,19 +304,21 @@ log_success "Executable copied and permissions set"
 log_info "Step 3: Copying resources..."
 
 # Copy Keyhac Python source.
-# Keyhac is a single package (keyhac/), so the whole directory lands at the
-# Resources root and Resources/ goes on sys.path — the launcher then imports
+# Keyhac is two packages, keyhac/ and the desktop_io/ it is built on. Both land
+# at the Resources root and Resources/ goes on sys.path — the launcher then imports
 # "keyhac.main" directly.
 log_info "Copying Keyhac Python source"
-KEYHAC_PKG_DEST="${RESOURCES_DIR_BUNDLE}/keyhac"
-rm -rf "${KEYHAC_PKG_DEST}"
-cp -R "${PROJECT_ROOT}/keyhac" "${KEYHAC_PKG_DEST}"
+for package in keyhac desktop_io; do
+    rm -rf "${RESOURCES_DIR_BUNDLE:?}/${package}"
+    cp -R "${PROJECT_ROOT}/${package}" "${RESOURCES_DIR_BUNDLE}/${package}"
+done
 # The working tree's caches hold bytecode for whatever Pythons ran the tests
 # (2.5.0 shipped cpython-313 files); compiled fresh below.
-find "${KEYHAC_PKG_DEST}" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+find "${RESOURCES_DIR_BUNDLE}/keyhac" "${RESOURCES_DIR_BUNDLE}/desktop_io" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 
 log_info "Pre-compiling Keyhac Python files..."
-compile_bytecode "${VENV_PYTHON}" "${KEYHAC_PKG_DEST}"
+compile_bytecode "${VENV_PYTHON}" "${RESOURCES_DIR_BUNDLE}/keyhac"
+compile_bytecode "${VENV_PYTHON}" "${RESOURCES_DIR_BUNDLE}/desktop_io"
 
 # The MCP stdio bridge, as a console script.
 #

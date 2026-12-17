@@ -68,7 +68,7 @@ class Origins:
         if path.startswith(self._extensions):
             return _EXTENSIONS
         top = module.partition(".")[0]
-        if top == "keyhac":
+        if top in ("keyhac", "desktop_io"):
             return "Keyhac"
         if top == "puikit":
             return "PuiKit"

@@ -32,7 +32,7 @@ This mirrors what both predecessors already proved in production:
 │ (pure Python)    conditions, input context, actions,       │
 │                  clipboard history, macro, config loader   │
 ├──────────────────────────────┬─────────────────────────────┤
-│ keyhac.ui  (PuiKit)          │ keyhac.platform (interfaces)│
+│ keyhac.ui  (PuiKit)          │ desktop_io (+ interfaces)   │
 │ console / chooser / balloon  │ InputHook Injector Focus    │
 │ tray / menus                 │ Clipboard WindowCtl Screen  │
 ├──────────────────────────────┼──────────────┬──────────────┤
@@ -43,28 +43,44 @@ This mirrors what both predecessors already proved in production:
 
 Rules:
 
-- `keyhac.core` imports neither OS modules nor PuiKit. It is deterministic and fully
-  unit-testable.
+- `keyhac.core` and `desktop_io` outside its `platform` import neither OS modules nor
+  PuiKit. They are deterministic and fully unit-testable.
 - `keyhac.ui` imports PuiKit only.
-- `keyhac.platform.win` / `.mac` are the *only* modules touching ctypes/PyObjC.
-- `Runtime` (`core/runtime.py`) holds the platform services, the engine lock and the
-  main-thread dispatcher; `Keymap` derives from it and adds the key tables. The
-  element and action layers (`ui`, `act`, `fill`, `wait`, `action`) and the platform
-  layer use the Runtime and never import `core/keymap.py`, so an application without
-  key tables can drive the desktop with them. `tests/test_runtime.py` holds that line;
-  its one exception is the keystroke-recording actions in `core/action.py`.
+- `desktop_io.platform.win` / `.mac` are the *only* modules touching ctypes/PyObjC,
+  with Keyhac's own two beside them in `keyhac.platform`: the single-instance guard and
+  the 1.x migration.
+
+### `desktop_io`: the part that is not Keyhac's
+
+`desktop_io/` is everything that reads and drives the desktop: the platform layer, the
+element tree, the waits, clicks and field writes on it, key output, and `Runtime`, which
+holds the platform services, the engine lock and the main-thread dispatcher. It is a
+package of its own so that an application without key tables can use it, and is meant to
+become a distribution of its own, `desktop-io`.
+
+- **It never imports `keyhac`**, inside functions included. `tests/test_runtime.py`
+  checks that, and runs it with `keyhac` absent.
+- `Keymap` derives from `Runtime` and adds the key tables.
+- What it needs from the application it is told: the logger name
+  (`desktop_io.log.set_root`), the packages whose deprecated use is not reported
+  (`api_marks.own_package`) and the loggers an action's output leaves out
+  (`capture.excluded_loggers`). `set_root` comes first in `keyhac/__init__.py`, because
+  the loggers are created as the modules are imported.
+- The old names (`keyhac.core.uitree`, `keyhac.platform.mac.hook`, ...) are aliases of
+  the same module objects, not copies. New code imports from `desktop_io`.
 
 ## Module map
 
 | Module | Contents | Ported from |
 |---|---|---|
 | `core/keymap.py` | `Keymap` singleton: key tables, modifier state machine, one-shot logic, multi-stroke state, replace_key/define_modifier, dispatch | keyhac-mac `keyhac_main.py` + keyhac-win modifier engine (`keyhac_keymap.py`) |
-| `core/runtime.py` | `Runtime`, the base of `Keymap`: platform services, engine lock, main-thread dispatch, window / IME / clipboard access, input contexts | split out of `core/keymap.py` |
-| `core/key.py` | `KeyCondition`, `KeyTable`, key-expression parser, portable key names | keyhac-mac `keyhac_key.py`; hash/eq semantics from keyhac-win (`__hash__` = vk only; `__eq__` does L/R-agnostic modifier match) |
-| `core/vk.py` | Portable key-name ↔ per-OS virtual-key tables, layout variants (US/JIS) | both (`keyhac_const.py`, `str_vk_table_*`) |
-| `core/focus.py` | `FocusCondition`: portable `app`/`title` match + per-OS extras + `custom_condition_func` | keyhac-mac `keyhac_focus.py` + keyhac-win `WindowKeymap.check` |
-| `core/input.py` | `InputContext`: batch building, modifier reconciliation, lone-Win/Alt cancellation | keyhac-mac `keyhac_input.py` + keyhac-win `setInput_*` |
-| `core/action.py` | `ThreadedAction`, `LaunchApplication`, `InputText`, record/playback actions | keyhac-mac `keyhac_action.py` + keyhac-win commands |
+| `desktop_io/runtime.py` | `Runtime`, the base of `Keymap`: platform services, engine lock, main-thread dispatch, window / IME / clipboard access, input contexts | split out of `core/keymap.py` |
+| `desktop_io/{uitree,ui,act,fill,wait}.py` | element tree and search; the action API `keymap.ui`; clicking, writing and waiting | new |
+| `desktop_io/key.py` | `KeyCondition`, `KeyTable`, key-expression parser, portable key names | keyhac-mac `keyhac_key.py`; hash/eq semantics from keyhac-win (`__hash__` = vk only; `__eq__` does L/R-agnostic modifier match) |
+| `desktop_io/vk.py` | Portable key-name ↔ per-OS virtual-key tables, layout variants (US/JIS) | both (`keyhac_const.py`, `str_vk_table_*`) |
+| `desktop_io/focus.py` | `FocusCondition`: portable `app`/`title` match + per-OS extras + `custom_condition_func` | keyhac-mac `keyhac_focus.py` + keyhac-win `WindowKeymap.check` |
+| `desktop_io/input.py` | `InputContext`: batch building, modifier reconciliation, lone-Win/Alt cancellation | keyhac-mac `keyhac_input.py` + keyhac-win `setInput_*` |
+| `desktop_io/action.py`, `core/action.py` | `ThreadedAction`, `LaunchApplication`, `InputText`; Keyhac's record/playback actions | keyhac-mac `keyhac_action.py` + keyhac-win commands |
 | `core/clipboard_history.py` | history model, persistence (JSON), snippets/tools listers | keyhac-mac `keyhac_clipboard.py` (persistence) + keyhac-win `cblister_*` (UX) |
 | `core/replay.py` | key record/normalize/playback buffer | keyhac-mac `keyhac_replay.py`, keyhac-win macro normalization |
 | `core/config.py` | config loading: copy template on first run, compile+exec, `configure(keymap)` call, reload | both |
@@ -73,12 +89,13 @@ Rules:
 | `core/profiler.py`, `core/diagnostics.py` | Advanced > Start Profiling: all-thread stack sampling and per-binding key timing, written to a folder | new (#323) |
 | `core/memory_report.py` | Advanced > Write Memory Report: always-on history, type census, tracemalloc on request. OS numbers from `platform/{mac,win}/diagnostics.py` | new (#324) |
 | `core/settings.py` | persisted app state (console visibility, flags) as JSON — replaces keyhac.ini | keyhac-win `keyhac_ini.py` (concept) |
-| `core/vk.py`, `core/const.py` | key-name tables, modifier constants | both |
+| `desktop_io/vk.py`, `desktop_io/const.py` | key-name tables, modifier constants | both |
 | `actions.py` | action objects needing platform/UI wiring: `MoveWindow`, `SnapWindow`, `ActivateWindow`, mouse actions, `ChooserAction` + clipboard choosers | keyhac-mac `keyhac_action.py` + keyhac-win commands |
-| `platform/base.py` | abstract interfaces (`InputHook`, `FocusProvider`, `EventLoop`, `ClipboardProvider`, `AppControl`, `Window`, `WindowProvider`) + `KeyEvent`/`Focus` | new |
-| `platform/fake.py` | scripted fake hook/providers for engine unit tests | new |
-| `platform/win/*` | hook, injection, focus/UIA elements, windows, clipboard, apps, instance guard, loop | pyauto behaviors, reimplemented in ctypes |
-| `platform/mac/*` | tap, injection+reordering, AX focus/elements, windows, pasteboard, apps, instance guard, loop | keyhac-mac Swift `KeyhacCore_*.swift`, reimplemented in PyObjC |
+| `desktop_io/platform/base.py` | abstract interfaces (`InputHook`, `FocusProvider`, `EventLoop`, `ClipboardProvider`, `AppControl`, `Window`, `WindowProvider`) + `KeyEvent`/`Focus` | new |
+| `platform/{win,mac}/instance.py`, `platform/win/migrate.py` | single-instance guard; offering the 1.x config | keyhac-mac / new |
+| `desktop_io/platform/fake.py` | scripted fake hook/providers for engine unit tests | new |
+| `desktop_io/platform/win/*` | hook, injection, focus/UIA elements, windows, clipboard, apps, loop | pyauto behaviors, reimplemented in ctypes |
+| `desktop_io/platform/mac/*` | tap, injection+reordering, AX focus/elements, windows, pasteboard, apps, loop | keyhac-mac Swift `KeyhacCore_*.swift`, reimplemented in PyObjC |
 | `ui/console.py` | console window: LogView, hook toggle, log level, last-key / focus inspector | keyhac-mac `ConsoleWindowView.swift`, keyhac-win `ConsoleWindow` |
 | `ui/chooser.py` | candidate window: incremental filter, ↑↓/Enter/Esc, modifier-aware select | keyhac-mac `ChooserWindowView.swift`, keyhac-win `ListWindow` |
 | `ui/balloon.py` | frameless topmost tooltip (multi-stroke help, macro status) | keyhac-win `keyhac_balloon.py` |

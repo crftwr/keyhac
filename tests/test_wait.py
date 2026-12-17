@@ -1,4 +1,4 @@
-"""Waiting for the UI to change (keyhac/core/wait.py).
+"""Waiting for the UI to change (desktop_io/wait.py).
 
 Hermetic on every platform: with no event loop wired, conditions evaluate
 inline, which is the documented library/test behaviour of

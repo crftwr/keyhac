@@ -69,12 +69,15 @@ keyhac/
   core/        # OS-independent: keymap engine, key expressions, input context,
                # actions, clipboard history, replay, config loader, settings, logging
   actions.py   # action objects needing platform/UI wiring (MoveWindow, choosers, ...)
-  platform/    # base.py interface definitions + fake.py test doubles
-    win/       # ctypes: WH_KEYBOARD_LL/WH_MOUSE_LL, SendInput, UIA, Win32 windows
-    mac/       # PyObjC: CGEventTap, CGEventPost, AXUIElement, NSWorkspace, NSPasteboard
+  platform/    # Keyhac's own OS code: instance guard, 1.x migration
   ui/          # PuiKit-based: console, chooser, balloon, tray, runtime (backend holder)
   main.py      # bootstrap: loop setup, hook install, config load
   _config.py   # the config.py template copied on first run
+desktop_io/    # reading and driving the desktop, without Keyhac: Runtime, UI tree,
+               # waits / clicks / field writes, key output. Never imports keyhac
+  platform/    # base.py interface definitions + fake.py test doubles
+    win/       # ctypes: WH_KEYBOARD_LL/WH_MOUSE_LL, SendInput, UIA, Win32 windows
+    mac/       # PyObjC: CGEventTap, CGEventPost, AXUIElement, NSWorkspace, NSPasteboard
 windows_app/   # Keyhac.exe launcher + bundle build (build.ps1)
 macos_app/     # Keyhac.app launcher + bundle build (build.sh, create_dmg.sh)
 art/           # hand-maintained SVG icon sources (rendered by tools/make_icons.py)
@@ -87,10 +90,12 @@ tools/         # icon pipeline, Pages banner render, release scripts, hook_echo 
 - `tests/data/api_snapshot.txt` lists the public API with signatures and status.
   After an intended API change, run `make api-snapshot`, which refuses a breaking
   change within a major version. New API that may still change carries `@preview`
-  (`keyhac/core/api_marks.py`). A callback never gains an argument: see
+  (`desktop_io/api_marks.py`). A callback never gains an argument: see
   [The public API stays thin](doc/dev/design-notes.md#the-public-api-stays-thin).
-- `keyhac/core/` must not import OS modules (`ctypes.windll`, `AppKit`, `Quartz`,
-  Win32 constants). All OS access goes through `keyhac/platform/` interfaces.
+- `desktop_io/` must not import `keyhac`. The old names (`keyhac.core.uitree`, ...)
+  are aliases for existing code; import from `desktop_io` in new code.
+- `keyhac/core/`, and `desktop_io/` outside `platform/`, must not import OS modules (`ctypes.windll`, `AppKit`, `Quartz`,
+  Win32 constants). All OS access goes through `desktop_io/platform/` interfaces.
 - UI code talks to PuiKit only; no direct AppKit/Win32 in `keyhac/ui/`.
 - Windows ctypes: every prototype (`argtypes`/`restype`) is declared explicitly —
   mandatory on 64-bit, where the default c_int restype truncates handles (this broke
@@ -121,7 +126,7 @@ tools/         # icon pipeline, Pages banner render, release scripts, hook_echo 
 - **Subtle inherited behaviors are load-bearing** — do not "simplify" them. The list
   (L/R-agnostic `KeyCondition.__eq__`, `force_LR` output, never-emitted user
   modifiers, unmatched-consume in multi-stroke, pass-through-on-error, the three
-  keyhac-mac hook bugs fixed in `platform/mac/hook.py`'s docstring) is in
+  keyhac-mac hook bugs fixed in `desktop_io/platform/mac/hook.py`'s docstring) is in
   [doc/dev/design-notes.md](doc/dev/design-notes.md).
 - PuiKit changes are developed in `../puikit` and must respect its additive API
   policy (new capability flags default off; new `Backend` methods get base

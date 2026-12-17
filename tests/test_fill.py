@@ -1,4 +1,4 @@
-"""Writing into the UI (keyhac/core/fill.py).
+"""Writing into the UI (desktop_io/fill.py).
 
 Hermetic on every platform: the fake element implements the same small
 protocol the real ones do, and the fake clipboard stands in for the provider.

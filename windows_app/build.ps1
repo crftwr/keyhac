@@ -462,6 +462,7 @@ function Copy-Tree ($src, $dst) {
 }
 
 Copy-Tree (Join-Path $ProjectRoot 'keyhac') (Join-Path $AppDir 'keyhac')
+Copy-Tree (Join-Path $ProjectRoot 'desktop_io') (Join-Path $AppDir 'desktop_io')
 
 # The MCP stdio bridge, as a console script.
 #

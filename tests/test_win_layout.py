@@ -1,6 +1,6 @@
 """Windows keyboard-layout detection and the JIS/ANSI vk tables.
 
-These pin the layout tables in keyhac/core/vk.py against Microsoft's own
+These pin the layout tables in desktop_io/vk.py against Microsoft's own
 keyboard-type DLLs, in the same spirit as test_win_focus.py pinning the UIA
 vtable slots: a wrong entry here silently sends the wrong key on a JIS
 machine, which nobody on ANSI hardware would ever notice.

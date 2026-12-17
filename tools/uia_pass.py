@@ -10,7 +10,7 @@ in one sitting:
 
 Why it matters more than usual here: COM methods are called through their
 vtable slot index, so a wrong index does not raise - it silently calls a
-different method.  `keyhac/platform/win/uielement.py` already caught two that
+different method.  `desktop_io/platform/win/uielement.py` already caught two that
 way (a RECT read as doubles, and GetText sitting at 12 while 11
 access-violated), which is why every slot in that file is supposed to be
 pinned against a Win32 answer before it is trusted.  The slots this pass
@@ -72,7 +72,7 @@ from keyhac.platform.win import uielement as _uielement             # noqa: E402
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 
-# Mandatory on 64-bit, and the same trap keyhac/platform/win/focus.py calls
+# Mandatory on 64-bit, and the same trap desktop_io/platform/win/focus.py calls
 # out: ctypes defaults restype to c_int, which truncates a pointer-sized HWND
 # to 32 bits. The handle then looks plausible and matches nothing.
 user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]

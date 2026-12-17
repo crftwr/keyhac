@@ -39,9 +39,11 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from desktop_io import capture
 from keyhac.core import log, permissions
 
 logger = log.getLogger("MCP")
+capture.excluded_loggers.add(logger.name)
 
 #: The MCP revision this server implements.  Reported in `initialize`; a client
 #: asking for a different one still gets ours, which is what the spec's

@@ -60,7 +60,7 @@ from puikit.event import EventType
 from puikit.layout import HSplit, Item, VSplit
 from puikit.widgets import Label, LayoutView, ListView, TextEdit
 
-from keyhac.core.const import (
+from desktop_io.const import (
     MODKEY_ALT, MODKEY_CMD, MODKEY_CTRL, MODKEY_SHIFT, MODKEY_WIN,
 )
 from keyhac.core import log
@@ -235,7 +235,7 @@ class ChooserWindow:
     below: a screen rect to sit *under* instead, left edges aligned - the
     caret or the focused control (issue #118). It wins over center_on when
     both are given, because it is the more specific answer to the same
-    question. Flipped above and clamped by `keyhac.core.anchor.place_below`,
+    question. Flipped above and clamped by `desktop_io.anchor.place_below`,
     which is also what the balloon places with."""
 
     def __init__(self, backend, items, on_selected=None, on_canceled=None,
@@ -463,9 +463,8 @@ class ChooserWindow:
         """
         from puikit.event import char_key_event
 
-        from keyhac.core.focus import chooser_focus
         from keyhac.core.keymap import Keymap
-        from keyhac.ui.keyroute import to_event
+        from keyhac.ui.keyroute import chooser_focus, to_event
 
         keymap = Keymap.get_instance()
         if keymap is None:
@@ -543,13 +542,13 @@ class ChooserWindow:
         """Sit under a caret or a control rather than over a window's middle.
 
         The same `frame_px()`-then-`move_to_px()` shape as `_center_on`; only
-        the arithmetic differs, and that lives in `keyhac.core.anchor` so the
+        the arithmetic differs, and that lives in `desktop_io.anchor` so the
         balloon flips and clamps by the same rule.
         """
         frame = self.window.frame_px()
         if frame is None:
             return
-        from keyhac.core.anchor import place_below
+        from desktop_io.anchor import place_below
         _x, _y, w, h = frame
         self.window.move_to_px(*place_below((w, h), rect, clamp_to))
 

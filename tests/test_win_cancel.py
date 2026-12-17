@@ -4,7 +4,7 @@
 `KeyEvent` directly, and its docstring says why it can go no further: Keyhac's
 own translated output "never reaches _on_key_event at all (the platform layer
 drops it on its own tag)".  That sentence is a claim about
-`keyhac/platform/win/hook.py`, and nothing was checking it.
+`desktop_io/platform/win/hook.py`, and nothing was checking it.
 
 So this injects real Esc through real `SendInput` at a real `WH_KEYBOARD_LL`
 hook, varying only `dwExtraInfo`:

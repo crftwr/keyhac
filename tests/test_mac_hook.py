@@ -1,4 +1,4 @@
-"""macOS hook event-ordering machinery (keyhac/platform/mac/hook.py).
+"""macOS hook event-ordering machinery (desktop_io/platform/mac/hook.py).
 
 Real events arriving while injected events are in flight must be deferred and
 re-posted once the batch drains (or after the 0.2 s watchdog) - the ordering

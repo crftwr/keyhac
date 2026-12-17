@@ -38,7 +38,7 @@ rich clipboard formats).
   12/12 on one. Accepted rather than worked around. Waiting for the tree inside
   the hook would cost the first key far more than a miss does.
 - Three upstream keyhac-mac hook bugs are intentionally *fixed* in the mac hook port —
-  see the module docstring of `keyhac/platform/mac/hook.py`. The third (fresh real
+  see the module docstring of `desktop_io/platform/mac/hook.py`. The third (fresh real
   input overtaking re-posted deferred reals during the flush window) was found by the
   ordering verification in [testing.md](testing.md).
 
@@ -78,7 +78,7 @@ snapshot fits this design, because it checks the existing API and adds no layer.
 major release. That keeps to the additive-only policy, because existing configs
 keep working.
 
-`@preview` and `@deprecated` are in `keyhac/core/api_marks.py`, and
+`@preview` and `@deprecated` are in `desktop_io/api_marks.py`, and
 `tests/data/api_snapshot.txt` holds the surface still: one line per public item
 with its signature and status. `tests/test_api_snapshot.py` fails on any difference,
 and `make api-snapshot` refuses a breaking change within a major version. An
@@ -347,7 +347,7 @@ without the mask the menu bar took the focus at the moment the popup appeared.
   exist inside the chooser — a global `MOD-J` → `Down` typed a `j` into the
   filter, and the user had to switch mental keymaps for one window. Now, while a
   grab is up, the tables are matched against a stand-in focus
-  (`core.focus.chooser_focus()`: app `Keyhac`, title `Chooser`, path
+  (`ui.keyroute.chooser_focus()`: app `Keyhac`, title `Chooser`, path
   `/Keyhac/Chooser`), and `InputContext._flush` diverts non-modifier key output
   and text to the grab instead of the OS. Everything a binding can be works:
   remaps, functions, multi-stroke prefixes, user modifiers. Only a key no table
@@ -1706,7 +1706,7 @@ macOS and the matching icon on Windows. It needs a matching argument on
   what keeps the second half usable.
 - So a reported caret is checked against the element it is supposed to be
   inside, and one that fails is no caret. That rule is `usable_caret` in
-  `keyhac/core/anchor.py` rather than in either platform, because the two
+  `desktop_io/anchor.py` rather than in either platform, because the two
   platforms must not disagree about it and because it has to be testable
   without an application to be wrong.
 - A caret has **no width and that is ordinary** — it is a line. Requiring

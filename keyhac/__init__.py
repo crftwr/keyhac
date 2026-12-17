@@ -5,11 +5,17 @@ Configuration files do `from keyhac import *` and get the user-facing API.
 
 __version__ = "2.10.1"
 
-from keyhac.core.api_marks import DEPRECATED_APIS, PREVIEW_APIS
+# First: the library's loggers take their name as its modules are imported.
+from desktop_io import log as _library_log
+_library_log.set_root("keyhac")
+
+from desktop_io.api_marks import DEPRECATED_APIS, PREVIEW_APIS, own_package
+own_package("keyhac")
+
 from keyhac.core.keymap import Keymap
-from keyhac.core.key import KeyCondition, KeyTable
-from keyhac.core.focus import FocusCondition
-from keyhac.core.input import InputContext
+from desktop_io.key import KeyCondition, KeyTable
+from desktop_io.focus import FocusCondition
+from desktop_io.input import InputContext
 from keyhac.core.log import getLogger, Console
 from keyhac.core.action import (
     ThreadedAction, LaunchApplication, InputText,
@@ -34,10 +40,10 @@ from keyhac.core.sources import (
 # The action API is reached through keymap.ui and UINode's own methods (see
 # doc/action-api.md); only the node type and the two exceptions an action has
 # to be able to catch are named here.
-from keyhac.core.uitree import StaleElement, UINode, Unresponsive
-from keyhac.core.wait import WaitTimeout
-from keyhac.core.fill import FillFailed
-from keyhac.core.action import ActionCancelled
+from desktop_io.uitree import StaleElement, UINode, Unresponsive
+from desktop_io.wait import WaitTimeout
+from desktop_io.fill import FillFailed
+from desktop_io.action import ActionCancelled
 from keyhac.actions import (
     ActivateApplication,
     ActivateWindow,
@@ -57,7 +63,7 @@ from keyhac.actions import (
     ShowClipboardSnippets,
     ShowClipboardTools,
 )
-from keyhac.platform.base import Focus, KeyEvent
+from desktop_io.platform.base import Focus, KeyEvent
 
 # The one list of what a config or an extension can import. Its order is
 # doc/config-api.md's, grouped the way doc/configuration.md introduces the API, so
@@ -125,7 +131,7 @@ __all__ = [
     "ActionCancelled",
     "StaleElement",
     "Unresponsive",
-    # Which APIs carry a mark (keyhac/core/api_marks.py)
+    # Which APIs carry a mark (desktop_io/api_marks.py)
     "PREVIEW_APIS",
     "DEPRECATED_APIS",
     "__version__",

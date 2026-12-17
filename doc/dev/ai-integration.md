@@ -93,7 +93,7 @@ before writing.** A checkbox pressed blindly toggles rather than sets. Put this 
 skill as a hard rule.
 
 **Background execution is a real requirement.** Tens-of-minutes actions demand
-it, and the `ThreadedAction` pool in `keyhac/core/action.py` originally ran
+it, and the `ThreadedAction` pool in `desktop_io/action.py` originally ran
 `max_workers=1`, so one long run blocked every other action in the app — a
 latent bug independent of any AI work. Fixed; Layer 3 in §5 records why the
 answer turned out to be a lock on the clipboard rather than a second executor.
@@ -405,7 +405,7 @@ transition is already caught fast, and a wait long enough to have backed off to
 polling was cheap and mattered least where polling was slow. Five hand-written
 actions across two platforms never used it.
 
-So `wait_for` is polling, full stop (`keyhac/core/wait.py`), and the output
+So `wait_for` is polling, full stop (`desktop_io/wait.py`), and the output
 side depends on `wait_for` rather than on any subscription. Windows never
 needed a WinEvent/UIA counterpart, which is the same conclusion reached from
 the other direction.
@@ -455,7 +455,7 @@ anyone having to.
 
 More exists than an earlier draft of this document assumed. Both platforms already
 ship a `UIElement` with `perform_action()` / `get_action_names()`
-(`keyhac/platform/mac/uielement.py`, `keyhac/platform/win/uielement.py`); Windows
+(`desktop_io/platform/mac/uielement.py`, `desktop_io/platform/win/uielement.py`); Windows
 adds `set_value()`, `set_focus()` and Text-pattern extraction; macOS attribute
 access is generic, so descendants are already reachable via
 `get_attribute_value("AXChildren")`. The accurate ceiling statement: **an action
@@ -463,7 +463,7 @@ can act on the focused element and its ancestors, but cannot reach an element th
 is not focused** (except on macOS, awkwardly, through raw AX attributes).
 
 What the layer adds is unification and exposure, not green-field
-(`keyhac/core/uitree.py`, plus `children()` / `describe()` / `identity_key()` on
+(`desktop_io/uitree.py`, plus `children()` / `describe()` / `identity_key()` on
 both platform elements):
 
 - **Windows child traversal** — `children()` walks `GetFirstChildElement` /
@@ -500,7 +500,7 @@ wrong question: `max_workers=1` was not what kept concurrent actions safe —
 injected keystrokes are serialized by the engine lock
 (`InputContext.__enter__` takes it) and AX access by `call_on_main_thread`. The
 only thing the pool's shape protected was the clipboard save/restore in
-`core/fill.py`, which now holds a reentrant lock of its own — reentrant because
+`desktop_io/fill.py`, which now holds a reentrant lock of its own — reentrant because
 `_paste` opens that context inside a caller that already has. So: raise the
 worker count, and lock the one genuinely shared resource. **No `long_running`
 flag, and nothing for the skill to teach** — a flag would ask the author to
@@ -731,7 +731,7 @@ wait_until_gone(root, timeout, **criteria)        # beat 3
 wait_for_stable(root, quiet, timeout)             # re-render settled
 ```
 
-All four are in `keyhac/core/wait.py`, verified live against the three-beat
+All four are in `desktop_io/wait.py`, verified live against the three-beat
 modal cycle in §7.2. Make "a generated action containing `sleep` is a failure" a
 hard skill rule, at the same level as the rule about coordinates.
 
@@ -782,7 +782,7 @@ mechanisms succeed on macOS, and the interesting part is what they cost:
 | `keys` | ~70 ms | Faithful event stream; IME-dependent |
 | `paste` | ~105 ms | Costs the clipboard; the default |
 
-Two things that fall out of it, both now enforced in `keyhac/core/fill.py`:
+Two things that fall out of it, both now enforced in `desktop_io/fill.py`:
 
 - **Focus is a precondition, not a courtesy.** Unfocused writes fail silently,
   and unfocused *keystrokes* are worse - they go to whatever does have focus,

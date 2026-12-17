@@ -1,66 +1,92 @@
-"""Runtime: the desktop services without a keymap."""
+"""desktop_io: the desktop services without a keymap, and without Keyhac."""
 
 import ast
+import importlib
 import pathlib
+import subprocess
+import sys
 import threading
 
 import pytest
 
-from keyhac.core import act, fill
-from keyhac.core.action import InputText, ThreadedAction
+from desktop_io import act, fill
+from desktop_io.action import InputText, ThreadedAction
+from desktop_io.platform.fake import FakeFocusProvider, FakeInputHook
+from desktop_io.runtime import Runtime
+from desktop_io.vk import get_key_names
+from desktop_io.wait import evaluate_on_main_thread
 from keyhac.core.keymap import Keymap
-from keyhac.core.runtime import Runtime
-from keyhac.core.vk import get_key_names
-from keyhac.core.wait import evaluate_on_main_thread
-from keyhac.platform.fake import FakeFocusProvider, FakeInputHook
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+LIBRARY = sorted((ROOT / "desktop_io").rglob("*.py"))
 
-#: What an application without key tables uses, as paths under keyhac/.
-SHARED = [
-    *(f"core/{name}.py" for name in (
-        "runtime", "input", "key", "vk", "const", "focus", "uitree", "ui", "act",
-        "fill", "wait", "action", "capture", "anchor", "log", "api_marks")),
-    "platform/__init__.py", "platform/base.py", "platform/fake.py",
-    *(f"platform/{os_name}/{name}.py" for os_name in ("mac", "win") for name in (
-        "hook", "focus", "uielement", "window", "clipboard", "ime", "apps", "loop",
-        "diagnostics")),
-    "platform/win/startmenu.py",
-]
-
-#: Keyhac's own actions, which are nothing without its replay buffer.
-KEYMAP_ACTIONS = {"StartRecordingKeys", "StopRecordingKeys", "ToggleRecordingKeys",
-                  "PlaybackRecordedKeys"}
+#: The names the library's modules had in Keyhac before they moved.
+ALIASES = [path for path in sorted((ROOT / "keyhac").rglob("*.py"))
+           if "sys.modules[__name__] = " in path.read_text(encoding="utf-8")]
 
 
-def _imports(path: pathlib.Path) -> set[str]:
-    """Every module `path` imports, inside functions too."""
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    if path.name == "action.py":
-        tree.body = [node for node in tree.body
-                     if getattr(node, "name", None) not in KEYMAP_ACTIONS]
-    found = set()
-    for node in ast.walk(tree):
+def _relative(path: pathlib.Path) -> str:
+    return path.relative_to(ROOT).as_posix()
+
+
+@pytest.mark.parametrize("path", LIBRARY, ids=_relative)
+def test_the_library_imports_nothing_of_keyhac(path):
+    """Not inside a function either: that would fail only when it is called, in
+    an application that has no Keyhac."""
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        names = []
         if isinstance(node, ast.Import):
-            found.update(alias.name for alias in node.names)
+            names = [alias.name for alias in node.names]
         elif isinstance(node, ast.ImportFrom):
-            assert node.level == 0, f"{path}: resolve relative imports here first"
-            found.add(node.module)
-            found.update(f"{node.module}.{alias.name}" for alias in node.names)
-    return found
+            assert node.level == 0, "absolute imports, so that this can read them"
+            names = [node.module]
+        for name in names:
+            assert name.partition(".")[0] not in ("keyhac", "puikit"), \
+                f"line {node.lineno} imports {name}"
 
 
-@pytest.mark.parametrize("relative", SHARED)
-def test_a_shared_module_imports_only_shared_modules(relative):
-    """One import of keymap, config or the chooser's sources, even inside a
-    function, makes the layer unusable without Keyhac."""
-    shared = {str(pathlib.PurePosixPath("keyhac") / path) for path in SHARED}
-    for name in _imports(ROOT / "keyhac" / relative):
-        if not name.startswith("keyhac."):
-            continue
-        module = name.replace(".", "/") + ".py"
-        if (ROOT / module).exists():
-            assert module in shared, f"{relative} imports {name}"
+def test_the_library_works_with_keyhac_absent():
+    """In a fresh interpreter, where importing keyhac fails."""
+    script = """
+import sys
+sys.modules["keyhac"] = None
+from desktop_io import log
+log.set_root("another")
+from desktop_io import act, fill, ui, wait
+from desktop_io.platform.fake import FakeFocusProvider, FakeInputHook
+from desktop_io.runtime import Runtime
+runtime = Runtime(FakeInputHook("ansi"), FakeFocusProvider(), "mac")
+runtime._read_keyboard_layout()
+with runtime.get_input_context() as ctx:
+    ctx.send_key("Cmd-C")
+assert runtime.ui.windows() == []
+assert act.logger.name == "another.Act"
+try:
+    log.set_root("late")
+except RuntimeError:
+    print(len(runtime._hook.sent))
+"""
+    done = subprocess.run([sys.executable, "-c", script], capture_output=True,
+                          text=True, cwd=ROOT, timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "4"
+
+
+@pytest.mark.parametrize("path", ALIASES, ids=_relative)
+def test_the_old_name_is_the_same_module(path):
+    """One module under two names. A second copy would have its own classes, so an
+    `except StaleElement` from one would miss the other's."""
+    parts = path.relative_to(ROOT).with_suffix("").parts
+    if parts[2] in ("mac", "win") and \
+            parts[2] != {"darwin": "mac", "win32": "win"}.get(sys.platform):
+        pytest.skip("the other OS's")
+    new = ["desktop_io", *(parts[1:] if parts[1] == "platform" else parts[2:])]
+    assert importlib.import_module(".".join(parts)) is \
+        importlib.import_module(".".join(new))
+
+
+def test_there_are_aliases_to_check():
+    assert len(ALIASES) > 30
 
 
 @pytest.fixture

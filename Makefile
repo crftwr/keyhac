@@ -795,6 +795,9 @@ WINDOWS_APP_SOURCES := $(wildcard windows_app/src/*.c) \
                        $(wildcard keyhac/core/*.py) \
                        $(wildcard keyhac/platform/*.py) \
                        $(wildcard keyhac/platform/win/*.py) \
+                       $(wildcard desktop_io/*.py) \
+                       $(wildcard desktop_io/platform/*.py) \
+                       $(wildcard desktop_io/platform/win/*.py) \
                        $(wildcard keyhac/ui/*.py)
 
 $(WINDOWS_APP_BUNDLE_x64): $(WINDOWS_APP_SOURCES) $(VENV_STAMP)

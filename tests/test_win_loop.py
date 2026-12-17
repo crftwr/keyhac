@@ -1,4 +1,4 @@
-"""Windows event loop main-thread dispatch (keyhac/platform/win/loop.py).
+"""Windows event loop main-thread dispatch (desktop_io/platform/win/loop.py).
 
 Two halves, tested separately because only one of them needs Windows:
 
