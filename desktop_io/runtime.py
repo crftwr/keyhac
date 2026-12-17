@@ -10,9 +10,9 @@ tests/test_runtime.py holds that line.
 
 import threading
 
-from keyhac.core.input import InputContext
-from keyhac.core.vk import get_key_names, init_key_names
-from keyhac.platform.base import FocusProvider, InputHook
+from desktop_io.input import InputContext
+from desktop_io.vk import get_key_names, init_key_names
+from desktop_io.platform.base import FocusProvider, InputHook
 
 
 class Runtime:
@@ -143,7 +143,7 @@ class Runtime:
             return None
 
     # ------------------------------------------------------------------
-    # Window access (config-facing; see keyhac.platform.base.Window)
+    # Window access (config-facing; see desktop_io.platform.base.Window)
 
     def get_active_window(self):
         """Get the frontmost window.
@@ -243,7 +243,7 @@ class Runtime:
         return self.window_provider.window_frames()
 
     # ------------------------------------------------------------------
-    # IME access (config-facing; see keyhac.platform.base.ImeProvider)
+    # IME access (config-facing; see desktop_io.platform.base.ImeProvider)
 
     def get_ime_status(self) -> bool | None:
         """Get whether the IME is on for whatever holds the input focus.
@@ -315,7 +315,7 @@ class Runtime:
         action never has to know which thread it is on. The clipboard does
         the same through `main_thread_only`.
         """
-        from keyhac.core.wait import evaluate_on_main_thread
+        from desktop_io.wait import evaluate_on_main_thread
         return evaluate_on_main_thread(func)
 
     def app_control_running_apps(self):
@@ -324,7 +324,7 @@ class Runtime:
         lazydocs: ignore
         """
         if self.platform == "mac":
-            from keyhac.platform.mac.uielement import UIElement
+            from desktop_io.platform.mac.uielement import UIElement
             return UIElement.get_running_applications()
         return []
 
@@ -339,7 +339,7 @@ class Runtime:
         dozen generic verbs that only mean something inside an action.
         """
         if getattr(self, "_ui", None) is None:
-            from keyhac.core.ui import UI
+            from desktop_io.ui import UI
             self._ui = UI(self)
         return self._ui
 

@@ -10,7 +10,7 @@ from typing import Callable
 
 import Quartz
 
-from keyhac.platform.base import EventLoop
+from desktop_io.platform.base import EventLoop
 
 
 class MacEventLoop(EventLoop):

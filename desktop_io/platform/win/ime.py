@@ -29,8 +29,8 @@ non-IME layout is a flag nobody consumes.
 import ctypes
 import sys
 
-from keyhac.core import log
-from keyhac.platform.base import ImeProvider
+from desktop_io import log
+from desktop_io.platform.base import ImeProvider
 
 logger = log.getLogger("WinIme")
 

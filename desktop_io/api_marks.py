@@ -31,7 +31,7 @@ import inspect
 import sys
 from typing import Any, Callable, TypeVar
 
-from keyhac.core import log
+from desktop_io import log
 
 T = TypeVar("T")
 
@@ -45,6 +45,9 @@ PREVIEW_APIS: set[str] = set()
 
 #: Every deprecated API by name, mapped to what to use instead.
 DEPRECATED_APIS: dict[str, str] = {}
+
+#: Packages whose own use of a deprecated API is not reported.
+_own_packages = {"desktop_io"}
 
 #: ``(module, api)`` pairs already logged, so each is said once per session.
 _recorded: set[tuple[str, str]] = set()
@@ -154,10 +157,17 @@ def follow_renamed_overrides(cls: type) -> None:
             setattr(cls, alias.new, value)
 
 
+def own_package(name: str) -> None:
+    """Count a top-level package as the application's own: what it uses is not
+    reported as deprecated use."""
+    _own_packages.add(name)
+
+
 def _record_use(api: str, module: str, instead: str) -> None:
-    """Log, once per session, that ``module`` used the deprecated ``api``. Keyhac's
-    own modules are not reported: a config cannot do anything about those."""
-    if module == "keyhac" or module.startswith("keyhac."):
+    """Log, once per session, that ``module`` used the deprecated ``api``. The
+    application's own modules are not reported: a config cannot do anything about
+    those."""
+    if module.partition(".")[0] in _own_packages:
         return
     if (module, api) in _recorded:
         return

@@ -125,7 +125,7 @@ A configuration that fails to load leaves the previous keymap active and reports
 define_keytable(
     name: str = None,
     focus_path_pattern: str = None,
-    custom_condition_func: Callable[[keyhac.platform.base.Focus], bool] = None,
+    custom_condition_func: Callable[[desktop_io.platform.base.Focus], bool] = None,
     app: str = None,
     title: str = None,
     class_name: str = None
@@ -549,7 +549,7 @@ All specified conditions must match (AND).  Within `app`/`title`/ `class_name` p
 ```python
 __init__(
     focus_path_pattern: str = None,
-    custom_condition_func: Callable[[keyhac.platform.base.Focus], bool] = None,
+    custom_condition_func: Callable[[desktop_io.platform.base.Focus], bool] = None,
     app: str = None,
     title: str = None,
     class_name: str = None
@@ -2580,7 +2580,7 @@ kt["Fn-Ctrl-C"] = ReportCaretAnchor()
 
 **Why a key rather than a command-line tool.**  `tools/caret_probe.py` asks about whatever is in front, and while it runs that is the terminal. Reaching the application under test means switching to it and racing a timer, and the Accessibility permission it needs belongs to the terminal rather than to Keyhac - a second grant, in a second place, easy to have given to a different terminal last time.  Pressed as a key, none of that applies: Keyhac is already trusted and the application under test already has the focus. 
 
-What it reports is the chain `keyhac.core.anchor` walks - the caret, then the focused control if it is small enough to be a place, then the window - and, above it, what each way of asking the caret question answered.  That last part is what tells a control with no caret from one whose caret cannot be believed, and those want opposite things done about them. 
+What it reports is the chain `desktop_io.anchor` walks - the caret, then the focused control if it is small enough to be a place, then the window - and, above it, what each way of asking the caret question answered.  That last part is what tells a control with no caret from one whose caret cannot be believed, and those want opposite things done about them. 
 
 ---
 

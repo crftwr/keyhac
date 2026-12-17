@@ -7,7 +7,7 @@ other actions.
 Two things beyond that lifecycle live here, and both exist because an action of
 the kind this framework serves runs for minutes rather than milliseconds: it
 can be stopped with Esc, and what it produced is recorded where something can
-come back for it (keyhac/core/capture.py).
+come back for it (desktop_io/capture.py).
 """
 
 import contextlib
@@ -18,8 +18,8 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from keyhac.core import capture, log
-from keyhac.core.runtime import Runtime
+from desktop_io import capture, log
+from desktop_io.runtime import Runtime
 
 logger = log.getLogger("Action")
 
@@ -126,7 +126,7 @@ class ThreadedAction:
     # Each `with ctx:` batch stays atomic, so typing cannot interleave mid-
     # batch, but two typing actions started at once will interleave batches.
     thread_pool = ThreadPoolExecutor(max_workers=None,
-                                     thread_name_prefix="keyhac-action")
+                                     thread_name_prefix="desktop-io-action")
 
     #: Actions whose run() has not returned, so Esc can reach them.  A set
     #: rather than one slot: nothing stops two long actions running now.
@@ -279,7 +279,7 @@ class ThreadedAction:
         Everything else keeps its repr, which carries what a bare class name
         cannot: `LaunchApplication("Terminal.app")` says which application, and
         two bindings differing only in their arguments stay two records.
-        `keyhac.core.action.LaunchApplication` would say neither.
+        `desktop_io.action.LaunchApplication` would say neither.
 
         lazydocs: ignore
         """
@@ -373,57 +373,6 @@ class LaunchApplication(ThreadedAction):
 
     def __repr__(self):
         return f'LaunchApplication("{self.app_name}")'
-
-
-class StartRecordingKeys:
-    """Start recording keystrokes into the replay buffer.
-
-    Bind it to a key; the recording is played back by PlaybackRecordedKeys.
-    """
-
-    def __repr__(self):
-        return "StartRecordingKeys()"
-
-    def __call__(self):
-        from keyhac.core.keymap import Keymap
-        Keymap.get_instance().replay_buffer.start_recording()
-
-
-class StopRecordingKeys:
-    """Stop recording and normalize the buffer."""
-
-    def __repr__(self):
-        return "StopRecordingKeys()"
-
-    def __call__(self):
-        from keyhac.core.keymap import Keymap
-        Keymap.get_instance().replay_buffer.stop_recording()
-
-
-class ToggleRecordingKeys:
-    """Toggle keystroke recording."""
-
-    def __repr__(self):
-        return "ToggleRecordingKeys()"
-
-    def __call__(self):
-        from keyhac.core.keymap import Keymap
-        Keymap.get_instance().replay_buffer.toggle_recording()
-
-
-class PlaybackRecordedKeys:
-    """Play back the recorded keystrokes.
-
-    The replayed keys run back through the keymap, so recorded bindings expand
-    again on playback.
-    """
-
-    def __repr__(self):
-        return "PlaybackRecordedKeys()"
-
-    def __call__(self):
-        from keyhac.core.keymap import Keymap
-        Keymap.get_instance().replay_buffer.playback()
 
 
 class InputText:

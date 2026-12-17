@@ -8,9 +8,9 @@ import objc
 from AppKit import NSApplication, NSRunningApplication
 from Foundation import NSFileManager
 
-from keyhac.core import log
-from keyhac.platform.base import AppControl
-from keyhac.platform.mac.uielement import AX_MESSAGING_TIMEOUT, UIElement
+from desktop_io import log
+from desktop_io.platform.base import AppControl
+from desktop_io.platform.mac.uielement import AX_MESSAGING_TIMEOUT, UIElement
 
 logger = log.getLogger("MacApps")
 

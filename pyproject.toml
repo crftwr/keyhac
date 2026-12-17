@@ -142,6 +142,10 @@ Documentation = "https://github.com/crftwr/keyhac/tree/main/doc"
 
 [tool.setuptools]
 packages = [
+    "desktop_io",
+    "desktop_io.platform",
+    "desktop_io.platform.mac",
+    "desktop_io.platform.win",
     "keyhac",
     "keyhac.core",
     "keyhac.mcp",

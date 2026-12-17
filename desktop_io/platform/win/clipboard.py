@@ -10,7 +10,7 @@ import ctypes
 import struct
 import sys
 
-from keyhac.platform.base import (
+from desktop_io.platform.base import (
     ClipboardProvider, ClipboardSnapshot, main_thread_only,
 )
 

@@ -42,10 +42,10 @@ import threading
 import time
 from typing import Any, Callable
 
-from keyhac.core import log
-from keyhac.core.action import ActionCancelled, current_action
-from keyhac.core.runtime import Runtime
-from keyhac.core.uitree import UINode, Unresponsive, find_element, get_ui_tree
+from desktop_io import log
+from desktop_io.action import ActionCancelled, current_action
+from desktop_io.runtime import Runtime
+from desktop_io.uitree import UINode, Unresponsive, find_element, get_ui_tree
 
 logger = log.getLogger("Wait")
 

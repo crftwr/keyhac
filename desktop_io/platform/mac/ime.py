@@ -27,8 +27,8 @@ default when only "Japanese - Romaji" and a plain layout are enabled.
 
 import ctypes
 
-from keyhac.core import log
-from keyhac.platform.base import ImeProvider
+from desktop_io import log
+from desktop_io.platform.base import ImeProvider
 
 logger = log.getLogger("MacIme")
 

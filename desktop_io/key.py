@@ -4,9 +4,9 @@ Ported from keyhac-mac keyhac_key.py; modifier comparison semantics shared
 with keyhac-win (hash by vk only, L/R-agnostic equality via mod_eq).
 """
 
-from keyhac.core.const import *
-from keyhac.core.vk import KeyNames, get_key_names
-from keyhac.core import log
+from desktop_io.const import *
+from desktop_io.vk import KeyNames, get_key_names
+from desktop_io import log
 
 logger = log.getLogger("Key")
 

@@ -29,7 +29,7 @@ import ctypes
 import sys
 import threading
 
-from keyhac.core import log
+from desktop_io import log
 
 logger = log.getLogger("WinStartMenu")
 
@@ -42,7 +42,7 @@ _lock = threading.Lock()
 _apps: dict[str, list[str]] | None = None
 
 if sys.platform == "win32":
-    from keyhac.platform.win.uielement import (
+    from desktop_io.platform.win.uielement import (
         GUID, _raw_com_call, _release, com_worker_thread)
 
     ole32 = ctypes.WinDLL("ole32", use_last_error=True)

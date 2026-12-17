@@ -63,8 +63,9 @@ import threading
 import time
 
 import keyhac
-from keyhac.core import capture, log, permissions, uitree
-from keyhac.core.focus import FOCUS_PATH_TRANS_TABLE
+from desktop_io import capture, uitree
+from keyhac.core import log, permissions
+from desktop_io.focus import FOCUS_PATH_TRANS_TABLE
 from keyhac.mcp import extensions
 from keyhac.mcp.server import MAX_TOOL_WAIT, REQUEST_TIMEOUT
 
@@ -503,7 +504,7 @@ def _running_action(name: str):
     was filed under, which is what makes the two ways of starting an action
     answer to one name at all.
     """
-    from keyhac.core.action import ThreadedAction
+    from desktop_io.action import ThreadedAction
 
     with ThreadedAction._running_lock:
         running = tuple(ThreadedAction._running)
@@ -1969,7 +1970,7 @@ class _Tee:
 class _captured_log:
     """Collect what a config reload produced, to hand back to the model.
 
-    The reload twin of `keyhac.core.capture`, which does the same collecting
+    The reload twin of `desktop_io.capture`, which does the same collecting
     for action runs and files the result in a run record; a reload is
     synchronous and leaves no record, so this hands the buffer straight back
     to the one call that asked. The reason is the same: a tool answering
@@ -1986,7 +1987,7 @@ class _captured_log:
     - **Subprocess stderr** is out of reach here as everywhere: a child
       process writes to the real file descriptor, not to Python's
       `sys.stderr`, so no stream wrapper sees it. On the action-run side
-      `keyhac.core.capture.subprocess_detail` surfaces it from the exception.
+      `desktop_io.capture.subprocess_detail` surfaces it from the exception.
     """
 
     def __init__(self, level: int = logging.NOTSET):

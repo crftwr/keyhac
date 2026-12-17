@@ -44,13 +44,31 @@ can reach the rows at all.
 
 from puikit.event import Event, EventType, char_key_event
 
-from keyhac.core.const import (
+from desktop_io.const import (
     MODKEY_ALT, MODKEY_ALT_L, MODKEY_ALT_R,
     MODKEY_CMD, MODKEY_CMD_L, MODKEY_CMD_R,
     MODKEY_CTRL, MODKEY_CTRL_L, MODKEY_CTRL_R,
     MODKEY_SHIFT, MODKEY_SHIFT_L, MODKEY_SHIFT_R,
 )
-from keyhac.core.vk import get_key_names
+from desktop_io.platform.base import Focus
+from desktop_io.vk import get_key_names
+
+
+def chooser_focus() -> Focus:
+    """The focus key tables are matched against while a chooser is open.
+
+    A non-activating chooser never takes OS keyboard focus, so the real focus
+    stays on the application underneath - but the keystrokes are the
+    chooser's, and the tables that decide what they mean are chosen as if the
+    chooser were focused.  This is what it looks like to a condition: a table
+    written ``define_keytable(app="Keyhac", title="Chooser")`` applies there
+    and nowhere else, and one with ``focus_path_pattern="*"`` applies there as
+    everywhere.  There is no element behind it, so ``native`` and ``element``
+    are None.
+    """
+    return Focus(app_name="Keyhac", window_title="Chooser",
+                 path="/Keyhac/Chooser")
+
 
 #: Keyhac key name -> PuiKit key name, for the keys whose spellings differ
 #: (PuiKit's names are the concatenated ones from its keyboard contract).

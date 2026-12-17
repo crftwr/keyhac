@@ -212,7 +212,8 @@ class Guest(ql.Guest):
         quality-loop runs in the guest."""
         stage = super().stage(prefix)
         ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
-        shutil.copytree(ROOT / "keyhac", stage / "keyhac", ignore=ignore)
+        for name in ("keyhac", "desktop_io"):
+            shutil.copytree(ROOT / name, stage / name, ignore=ignore)
         (stage / "qa").mkdir()
         shutil.copy2(HERE / "daemon.py", stage / "qa" / "daemon.py")
         lib = stage / "lib"

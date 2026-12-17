@@ -9,9 +9,9 @@ import os
 import threading
 import traceback
 
-from keyhac.core.const import MODKEY_SHIFT
-from keyhac.core.focus import match_app_name, match_window_fields
-from keyhac.core.action import ThreadedAction
+from desktop_io.const import MODKEY_SHIFT
+from desktop_io.focus import match_app_name, match_window_fields
+from desktop_io.action import ThreadedAction
 from keyhac.core.keymap import Keymap
 from keyhac.core import log
 
@@ -272,7 +272,7 @@ class ChooserAction:
     #: Where the window opens.  ``"caret"`` puts it under the text insertion
     #: point, falling through to the focused control and then to the focused
     #: window's centre when the caret cannot be read *or cannot be believed*
-    #: (`keyhac.core.anchor`).  ``"window"`` is that centre alone, which is
+    #: (`desktop_io.anchor`).  ``"window"`` is that centre alone, which is
     #: what a chooser acting on the window rather than on a place in it wants
     #: - a window switcher has no business opening beside your caret.
     anchor = "caret"
@@ -425,7 +425,7 @@ class ChooserAction:
         """
         if self.anchor != "caret" or keymap is None:
             return None
-        from keyhac.core.anchor import popup_anchor
+        from desktop_io.anchor import popup_anchor
         provider = getattr(keymap, "_focus_provider", None)
         if provider is None:
             return None
@@ -817,7 +817,7 @@ class ShowCandidates(ChooserAction):
                 text insertion point, or "window" in the focused window's
                 middle.  See `ChooserAction.anchor`.
         """
-        from keyhac.core.api_marks import warn_unless_callable_with
+        from desktop_io.api_marks import warn_unless_callable_with
         from keyhac.core.source import ChooserPage, as_source
 
         warn_unless_callable_with(on_chosen, 2, "on_chosen")
@@ -1201,7 +1201,7 @@ class MoveWindow(ThreadedAction):
     # Full port of keyhac-mac's MoveWindow. Runs on both OSes: the geometry
     # algorithm was already pure, so only the frame reads/writes and the
     # screen/window queries go through the portable Window / WindowProvider
-    # API (keyhac.platform.base), which keeps macOS on AX + CoreGraphics and
+    # API (desktop_io.platform.base), which keeps macOS on AX + CoreGraphics and
     # Windows on Win32.
 
     ADJACENT_SCREEN_TOLERANCE = 50   # menu-bar gap etc.
@@ -1413,7 +1413,7 @@ class ReportCaretAnchor:
     applies: Keyhac is already trusted and the application under test already
     has the focus.
 
-    What it reports is the chain `keyhac.core.anchor` walks - the caret, then
+    What it reports is the chain `desktop_io.anchor` walks - the caret, then
     the focused control if it is small enough to be a place, then the window -
     and, above it, what each way of asking the caret question answered.  That
     last part is what tells a control with no caret from one whose caret
@@ -1426,7 +1426,7 @@ class ReportCaretAnchor:
     def __call__(self):
         # The height limit by its own name: this report exists to explain the
         # rule, and a copy of the number here would be a second rule.
-        from keyhac.core.anchor import (_MAX_PLACE_HEIGHT, display_scale,
+        from desktop_io.anchor import (_MAX_PLACE_HEIGHT, display_scale,
                                         place_below, popup_anchor, usable_caret)
         from keyhac.ui.balloon import _focused_window_rect
 

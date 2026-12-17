@@ -96,7 +96,7 @@ class UnreadErrors:
 
 def _running_action_names() -> tuple:
     """The names of the actions running now, sorted - what the tray shows."""
-    from keyhac.core.action import ThreadedAction
+    from desktop_io.action import ThreadedAction
 
     with ThreadedAction._running_lock:
         running = tuple(ThreadedAction._running)

@@ -81,8 +81,11 @@ CAMEL = re.compile(r"[a-z0-9][A-Z]")
 DLL_HANDLE = re.compile(
     r"^\s*(\w+)\s*=\s*(?:ctypes\.)?(?:windll\.\w+|WinDLL\(|OleDLL\(|oledll\.\w+)", re.M)
 
-HOOKS = ("keyhac/platform/mac/hook.py", "keyhac/platform/win/hook.py")
-UITREE = "keyhac/core/uitree.py"
+HOOKS = ("desktop_io/platform/mac/hook.py", "desktop_io/platform/win/hook.py")
+UITREE = "desktop_io/uitree.py"
+
+#: The packages under review.
+PACKAGES = ("keyhac/", "desktop_io/")
 UINODE_SHAPE = re.compile(r"\b(identity_key|reread|StaleElement|identifier)\b")
 MCP_TOOLS = "keyhac/mcp/tools.py"
 
@@ -134,10 +137,16 @@ def added_lines(base: str, head: str, path: str) -> set[int]:
 
 # --- Findings --------------------------------------------------------------
 
+def _is_core(path: str) -> bool:
+    """Code that reaches the OS only through the platform interfaces."""
+    return path.startswith("keyhac/core/") or (
+        path.startswith("desktop_io/") and not path.startswith("desktop_io/platform/"))
+
+
 def check_imports(path: str, source: str, added: set[int]) -> list[Item]:
     """An OS module imported on an added line of keyhac/core/ or keyhac/ui/."""
-    if path.startswith("keyhac/core/"):
-        layer, fix = "core", "go through a keyhac/platform/ interface"
+    if _is_core(path):
+        layer, fix = "core", "go through a desktop_io/platform/ interface"
     elif path.startswith("keyhac/ui/"):
         layer, fix = "ui", "go through PuiKit"
     else:
@@ -363,7 +372,7 @@ def review_hints(base: str, head: str, changed: list[tuple[str, str]],
                  added: dict[str, set[int]]) -> list[Item]:
     hints = []
     for status, path in changed:
-        if status == "A" and path.startswith("keyhac/") and path.endswith(".py"):
+        if status == "A" and path.startswith(PACKAGES) and path.endswith(".py"):
             hints.append(Item("layout", path, "new module - in the layer its imports "
                                               "allow (core / platform / ui)?"))
     old, new = dependencies(show(base, "pyproject.toml")), \
@@ -376,15 +385,16 @@ def review_hints(base: str, head: str, changed: list[tuple[str, str]],
             hints.append(Item("dependency", req, f"was {old[name]} - say why in the note "
                                                  "when users see the difference"))
     for _, path in changed:
-        if not (path.startswith("keyhac/") and path.endswith(".py")):
+        if not (path.startswith(PACKAGES) and path.endswith(".py")):
             continue
         lines = (show(head, path) or "").splitlines()
         for n in sorted(added.get(path, ())):
             if n > len(lines):
                 continue
             text = lines[n - 1]
-            if path.startswith("keyhac/core/") and \
-                    re.match(r"\s*from keyhac\.(platform\.(mac|win)|ui)\b", text):
+            if _is_core(path) and \
+                    re.match(r"\s*from (keyhac\.ui|(keyhac|desktop_io)\.platform\.(mac|win))\b",
+                             text):
                 hints.append(Item("layer", f"{path}:{n}",
                                   "core reaches into a platform or UI module - "
                                   "through an interface instead?"))
@@ -415,7 +425,7 @@ def main(argv: list[str]) -> int:
 
     findings: list[Item] = []
     for status, path in changed:
-        if path.endswith(".py") and path.startswith("keyhac/") and added[path]:
+        if path.endswith(".py") and path.startswith(PACKAGES) and added[path]:
             source = show(head, path) or ""
             findings += check_imports(path, source, added[path])
             findings += check_prototypes(path, source, added[path])

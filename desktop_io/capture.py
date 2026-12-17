@@ -28,6 +28,8 @@ import sys
 import threading
 import time
 
+from desktop_io import log
+
 #: Ceiling on what one run keeps. A run that logs a line per row over hundreds
 #: of rows would otherwise fill a context window with the middle of its own
 #: progress bar; the tail is where the failure is, so that is the end kept.
@@ -41,13 +43,11 @@ MAX_CAPTURE = 20_000
 #: not losing the halves that say how the run ended.
 _captures: list = []
 
-#: The MCP server's own logger, which is the one thing on the `keyhac` tree
-#: that is never an action's output: it reports the calls made *about* the
-#: action, one line each. A run lasts minutes and a model polls it, so without
-#: this every `get_action_result` comes back quoting the calls that read it.
-#: Named rather than imported - `keyhac.mcp` imports this module, not the
-#: reverse - and matched exactly, since it is produced in exactly one place.
-_MCP_LOGGER = "keyhac.MCP"
+#: Full names of loggers that are never an action's output. Keyhac's MCP server
+#: adds its own: it reports the calls made *about* an action, one line each, and
+#: a model polls a run that lasts minutes, so without this every
+#: `get_action_result` comes back quoting the calls that read it.
+excluded_loggers: set[str] = set()
 
 #: Where `print()` on *this* thread goes. Thread-scoped where the log handler
 #: is not, and the difference is not fussiness: a run lasts minutes, and a
@@ -143,7 +143,7 @@ def capture(buffer: Bounded | None = None):
     - **print()**, which the shipped config.py template teaches on the same
       line as the logger. Teed rather than redirected, so it still reaches the
       console.
-    - **Loggers outside the `keyhac` tree** - `getLogger(__name__)` in a module
+    - **Loggers outside the application's tree** - `getLogger(__name__)` in a module
       under `extensions/`, and any library the action imports.
     - **Subprocess stderr** is the one this cannot reach: a child writes to a
       real file descriptor, not to Python's `sys.stderr`. It survives only on
@@ -154,13 +154,13 @@ def capture(buffer: Bounded | None = None):
     handler = _Handler(buffer)
     handler.setFormatter(
         logging.Formatter("%(levelname)s [%(name)s] %(message)s"))
-    handler.addFilter(lambda record: record.name != _MCP_LOGGER)
+    handler.addFilter(lambda record: record.name not in excluded_loggers)
 
-    # Both, and it is not belt-and-braces. `keyhac` is configured with
-    # propagate=False (core/log.py), so a record from the documented
+    # Both, and it is not belt-and-braces. Keyhac configures its
+    # logger with propagate=False (keyhac/core/log.py), so a record from the documented
     # getLogger() never reaches root - attaching only there captured nothing.
     # Because it does not propagate, nothing is emitted twice either.
-    loggers = (logging.getLogger(), logging.getLogger("keyhac"))
+    loggers = (logging.getLogger(), logging.getLogger(log.root_name()))
     for target in loggers:
         target.addHandler(handler)
 
@@ -211,7 +211,7 @@ def subprocess_detail(error: BaseException) -> str:
     if getattr(error, "returncode", None) is not None:
         return ("\n(the subprocess left no stderr here - it was run without "
                 "capture_output=True, so what it said went to the terminal "
-                "Keyhac was started from and nowhere this can reach)\n")
+                "the application was started from and nowhere this can reach)\n")
     return ""
 
 

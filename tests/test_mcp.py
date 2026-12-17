@@ -3332,6 +3332,8 @@ def test_a_write_keeps_the_file_s_own_last_byte(configurable, tmp_path):
     ("from keyhac.core.keymap import Keymap\n", ["from keyhac import Keymap"]),
     ("from keyhac.core.action import _private\n", ["internal to Keyhac"]),
     ("from keyhac.core.ui import Locator\n", ["ui.Locator"]),
+    ("from desktop_io.ui import Locator\n", ["ui.Locator"]),
+    ("import desktop_io.wait\n", ["internal to Keyhac"]),
     ("from keyhac import core\n", ["internal to Keyhac"]),
     ("import keyhac.core.keymap\n", ["import keyhac.core.keymap"]),
     ("from keyhac.core.keymap import *\n", ["import the public names"]),

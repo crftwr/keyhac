@@ -2,7 +2,7 @@
 
     python tools/win_probe_cost_pass.py
 
-THE QUESTION (issue #145).  `keyhac/platform/win/focus.py`'s cheap tier is
+THE QUESTION (issue #145).  `desktop_io/platform/win/focus.py`'s cheap tier is
 two HWNDs and a window title, and it runs on every key down *and* up.  It
 cannot see focus moving *inside* a window, so `focus_path_pattern=` is blind
 to a ListView item, a tab item, and to every focus move in a Chromium,
@@ -73,7 +73,7 @@ oleaut32 = ctypes.WinDLL("oleaut32", use_last_error=True)
 
 # Mandatory on 64-bit: ctypes defaults restype to c_int, which truncates a
 # pointer-sized HWND to 32 bits into a handle that looks plausible and
-# matches nothing.  Same trap keyhac/platform/win/focus.py calls out.
+# matches nothing.  Same trap desktop_io/platform/win/focus.py calls out.
 user32.GetForegroundWindow.argtypes = []
 user32.GetForegroundWindow.restype = ctypes.c_void_p
 user32.SetForegroundWindow.argtypes = [ctypes.c_void_p]

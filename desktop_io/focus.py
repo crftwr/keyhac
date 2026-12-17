@@ -2,16 +2,16 @@
 
 Unifies keyhac-mac's FocusCondition (focus_path_pattern / custom function)
 with keyhac-win's WindowKeymap matching (exe / class / title), behind the
-portable Focus snapshot defined in keyhac.platform.base.
+portable Focus snapshot defined in desktop_io.platform.base.
 """
 
 import fnmatch
 import traceback
 from typing import Callable
 
-from keyhac.platform.base import Focus
-from keyhac.core import log
-from keyhac.core.api_marks import warn_unless_callable_with
+from desktop_io.platform.base import Focus
+from desktop_io import log
+from desktop_io.api_marks import warn_unless_callable_with
 
 logger = log.getLogger("Focus")
 
@@ -52,22 +52,6 @@ def match_window_fields(window, app: str = None, title: str = None,
         if window.class_name is None or not _match_any(window.class_name, class_name):
             return False
     return True
-
-
-def chooser_focus() -> Focus:
-    """The focus key tables are matched against while a chooser is open.
-
-    A non-activating chooser never takes OS keyboard focus, so the real focus
-    stays on the application underneath - but the keystrokes are the
-    chooser's, and the tables that decide what they mean are chosen as if the
-    chooser were focused.  This is what it looks like to a condition: a table
-    written ``define_keytable(app="Keyhac", title="Chooser")`` applies there
-    and nowhere else, and one with ``focus_path_pattern="*"`` applies there as
-    everywhere.  There is no element behind it, so ``native`` and ``element``
-    are None.
-    """
-    return Focus(app_name="Keyhac", window_title="Chooser",
-                 path="/Keyhac/Chooser")
 
 
 class FocusCondition:

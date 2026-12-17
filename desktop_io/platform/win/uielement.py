@@ -1,11 +1,11 @@
 """Windows UI Automation element access - IUIAutomation via raw ctypes.
 
-The Windows counterpart of keyhac/platform/mac/uielement.py.  macOS exposes a
+The Windows counterpart of desktop_io/platform/mac/uielement.py.  macOS exposes a
 semantic accessibility tree (AXUIElement); the equivalent on Windows is UI
 Automation, *not* the HWND tree: in a UWP/WinUI, Electron or Chrome window the
 entire UI lives in one HWND, so walking GetParent yields nothing while UIA
 still describes the real control hierarchy.  (Window-level operations - find,
-activate, move, restore - stay on HWNDs; see keyhac/platform/win/window.py.)
+activate, move, restore - stay on HWNDs; see desktop_io/platform/win/window.py.)
 
 Attribute names are UIA's own, not AX's.  A portable façade over the two
 vocabularies would have to invent a third one and lie about both, so configs
@@ -30,8 +30,8 @@ import sys
 import threading
 from typing import Any
 
-from keyhac.core import log
-from keyhac.core.uitree import (
+from desktop_io import log
+from desktop_io.uitree import (
     Unresponsive, _first_name, _refuse_if_budget_spent, _spend_budget)
 
 logger = log.getLogger("WinUIElement")
@@ -696,7 +696,7 @@ def com_worker_thread():
 class UIElement:
     """One UI Automation element.
 
-    Mirrors the *shape* of keyhac/platform/mac/uielement.py's UIElement -
+    Mirrors the *shape* of desktop_io/platform/mac/uielement.py's UIElement -
     named attribute reads plus a parent walk - with UIA's own attribute names
     (see the module docstring).  Instances own their COM reference and release
     it on collection.
@@ -913,7 +913,7 @@ class UIElement:
         was not focused.
 
         Bounded by MAX_CHILDREN because this returns a list before
-        keyhac.core.uitree gets to apply its node budget, and a data grid can
+        desktop_io.uitree gets to apply its node budget, and a data grid can
         have tens of thousands of siblings.
         """
         # A cut list is recorded on the element as the cap it hit, and
@@ -1007,7 +1007,7 @@ class UIElement:
         return None
 
     def describe(self) -> dict:
-        """The portable projection consumed by keyhac.core.uitree.UINode."""
+        """The portable projection consumed by desktop_io.uitree.UINode."""
         # Name is the label; HelpText is the tooltip, which is where an
         # icon-only toolbar button often puts the only words it has.  Which
         # one answered travels as `name_source` - see the macOS twin.
@@ -1071,7 +1071,7 @@ class UIElement:
         which is the distinction the check needs and the reason it is not any
         other property.
 
-        A fact, not a policy - `keyhac.core.uitree.StaleElement` is raised by
+        A fact, not a policy - `desktop_io.uitree.StaleElement` is raised by
         the layer that decides what to do about it.
 
         Any failure HRESULT, not one named constant, and that is measured
@@ -1081,7 +1081,7 @@ class UIElement:
         (0x80040201), stably and in both sampling orders. Matching only the
         named constant therefore answered False during exactly the window that
         matters - the moment just after a dialog closed - and
-        `keyhac.core.fill._press` reported "element supports no press action"
+        `desktop_io.fill._press` reported "element supports no press action"
         for a button that had simply gone away, which is the misdiagnosis this
         method exists to prevent.
 
@@ -1261,7 +1261,7 @@ class UIElement:
         Keyhac makes itself per-monitor DPI aware before any window exists, so
         UIA hands back physical pixels: on a 200% display every rectangle
         arrives twice the size it is described at, and a rule written in text
-        lines - `keyhac.core.anchor`'s "a field is at most three of them" -
+        lines - `desktop_io.anchor`'s "a field is at most three of them" -
         has to be told which pixels those are.
 
         The monitor is asked for rather than assumed: two displays at
@@ -1304,7 +1304,7 @@ class UIElement:
         case macOS meets from the other side.
 
         **Reported as the control gives it, lies included**; whether a
-        rectangle is usable is `keyhac.core.anchor`'s single rule, tested
+        rectangle is usable is `desktop_io.anchor`'s single rule, tested
         without an application to be wrong.  A control that says nothing here
         - and a great many say nothing, this being the least-implemented
         corner of TextPattern - simply has no caret to offer.
@@ -1526,7 +1526,7 @@ class UIElement:
         page's text field focused, the `<div>` around it, the document and the
         panes above it all contain the focus, and none of them can take a
         keystroke.  A caller that acts on this answer must know why it is
-        entitled to - `keyhac.core.fill` accepts it only for the control types
+        entitled to - `desktop_io.fill` accepts it only for the control types
         measured to hand their focus to a part of themselves.
 
         Bounded by FOCUS_ANCESTOR_LIMIT.  The focused element is read once
@@ -1568,7 +1568,7 @@ class UIElement:
         ElementFromHandle (6) and GetFocusedElement (8), both verified, sit in.
         """
         # Keyhac's own windows do not exist to the element API (issue #173).
-        if UIElement.keyhac_at_point(x, y):
+        if UIElement.own_window_at_point(x, y):
             return None
         automation = get_automation()
         if automation is None:
@@ -1582,7 +1582,7 @@ class UIElement:
         return UIElement(out)
 
     @staticmethod
-    def keyhac_at_point(x: float, y: float) -> bool:
+    def own_window_at_point(x: float, y: float) -> bool:
         """Whether the window at a screen point is one of Keyhac's own.
 
         WindowFromPoint and GetWindowThreadProcessId, which message no

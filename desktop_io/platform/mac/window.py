@@ -1,14 +1,14 @@
 """macOS window operations - Accessibility API + CoreGraphics.
 
 The macOS half of the portable Window / WindowProvider pair (see
-keyhac/platform/base.py).  Windows are AX elements, and every one this
+desktop_io/platform/base.py).  Windows are AX elements, and every one this
 provider hands out belongs to another application: Keyhac's own windows do
 not exist here (issue #173).  That is what makes the whole provider usable
 from any thread - AX into our *own* process off the main thread crashes with
 SIGTRAP, AX into another application does not.
 
 STATUS: written to spec against the AX calls already proven in
-keyhac/platform/mac/uielement.py and the previous MoveWindow implementation;
+desktop_io/platform/mac/uielement.py and the previous MoveWindow implementation;
 needs a live macOS pass (this session ran on Windows).
 """
 
@@ -18,12 +18,12 @@ import time
 import ApplicationServices as AS
 from AppKit import NSWorkspace, NSRunningApplication
 
-from keyhac.core.uitree import Unresponsive
-from keyhac.platform.base import Window, WindowProvider
-from keyhac.platform.mac.uielement import (
+from desktop_io.uitree import Unresponsive
+from desktop_io.platform.base import Window, WindowProvider
+from desktop_io.platform.mac.uielement import (
     AX_MESSAGING_TIMEOUT, UIElement, app_name_of, focused_application,
-    keyhac_in_front)
-from keyhac.core import log
+    own_app_in_front)
+from desktop_io import log
 
 logger = log.getLogger("MacWindow")
 
@@ -425,7 +425,7 @@ class MacWindowProvider(WindowProvider):
         The two sources have not been caught disagreeing since, but one of
         them cannot disagree with itself.
         """
-        if keyhac_in_front():
+        if own_app_in_front():
             return None
         app_element, pid = focused_application(self._system_wide,
                                                timeout=AX_MESSAGING_TIMEOUT)

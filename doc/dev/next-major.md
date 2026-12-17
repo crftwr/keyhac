@@ -79,7 +79,7 @@ side: an action asking "did my search see everything?" of `find_all` itself.
 That is now the only event that would justify building it.
 
 **Migration.** None — additive. Ship the class and parameter in
-`keyhac/core/uitree.py`, thread them through `UINode.find_all`, and teach the
+`desktop_io/uitree.py`, thread them through `UINode.find_all`, and teach the
 MCP no-match branch in `keyhac/mcp/tools.py` to read the stats; the pinning
 test is replaced deliberately in the same change.
 

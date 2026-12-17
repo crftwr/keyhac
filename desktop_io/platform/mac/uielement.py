@@ -10,7 +10,7 @@ import Quartz
 from AppKit import NSRunningApplication, NSWorkspace
 from Foundation import NSArray, NSDictionary
 
-from keyhac.core.uitree import (
+from desktop_io.uitree import (
     Unresponsive, _first_name, _refuse_if_budget_spent, _spend_budget)
 
 #: Ceiling on one accessibility call into another application, in seconds -
@@ -210,7 +210,7 @@ def focused_application(system_wide=None, timeout=None) -> tuple:
     return app, pid
 
 
-def keyhac_in_front() -> bool:
+def own_app_in_front() -> bool:
     """Whether Keyhac itself is the front application - asked without AX.
 
     Keyhac's own windows do not exist to Keyhac's APIs (issue #173), and the
@@ -245,7 +245,7 @@ def focused_element(system_wide=None) -> "UIElement | None":
         choice `MacFocusProvider.get_focused_element` documents, and issue
         #44's lesson about handing back something that merely resembles it.
     """
-    if keyhac_in_front():
+    if own_app_in_front():
         return None
     app, pid = focused_application(system_wide)
     if app is None or pid == os.getpid():
@@ -418,7 +418,7 @@ class UIElement:
         The other honest reading of "did it get focus", and the one a caller
         must justify before acting on: everything that contains the focused
         control also contains the focus, up to the application itself, and
-        none of those can take a keystroke.  `keyhac.core.fill` accepts it
+        none of those can take a keystroke.  `desktop_io.fill` accepts it
         only for the control roles measured to hand their focus to a part of
         themselves.
 
@@ -449,7 +449,7 @@ class UIElement:
         `<input type=text>` in Safari - no framework in the way - the write
         returned without error and the field stayed empty.  It is here for
         completeness and for the applications where it does work; use
-        `keyhac.core.fill.set_text()`, which pastes, falls back to typing, and
+        `desktop_io.fill.set_text()`, which pastes, falls back to typing, and
         reads the value back either way.
         """
         self.set_attribute_value("AXValue", "string", value)
@@ -526,7 +526,7 @@ class UIElement:
 
         AX rectangles are in points, and a point is a point on a Retina
         display exactly as on any other - the backing scale never reaches
-        this API. `keyhac.core.anchor` asks because its Windows twin has a
+        this API. `desktop_io.anchor` asks because its Windows twin has a
         different answer, where the same call reports physical pixels and a
         one-line field on a 200% display measures 112 of them.
         """
@@ -582,7 +582,7 @@ class UIElement:
         (0, 1112, 0, 0) for an element whose own frame is
         (1275, 981, 409, 40) - CGRectZero, flipped - and the first of them
         comes back for the log to show.  Judging *that* is
-        `keyhac.core.anchor`'s job, so the rule is one rule and can be tested
+        `desktop_io.anchor`'s job, so the rule is one rule and can be tested
         without an application to be wrong.
         """
         selection = self.get_attribute_value("AXSelectedTextRange")
@@ -632,7 +632,7 @@ class UIElement:
         **An empty range degenerates to the element itself** - VS Code's
         editor being the case, its input proxy carrying no text - and that is
         reported as given, like every other answer here.  Refusing it is
-        `keyhac.core.anchor.usable_caret`'s, which refuses the same shape
+        `desktop_io.anchor.usable_caret`'s, which refuses the same shape
         from `AXBoundsForRange` (Excel's grid answers that way) and would
         have to agree with itself about both.
         """
@@ -773,7 +773,7 @@ class UIElement:
             return None
 
     def identity_key(self):
-        """A hashable identity, for the DAG dedupe in keyhac.core.uitree.
+        """A hashable identity, for the DAG dedupe in desktop_io.uitree.
 
         AX element refs hash and compare by CFEqual, so the same table cell
         reached through its row and through its column collapses to one node.
@@ -782,7 +782,7 @@ class UIElement:
         return self._ref
 
     def describe(self) -> dict:
-        """The portable projection consumed by keyhac.core.uitree.UINode.
+        """The portable projection consumed by desktop_io.uitree.UINode.
 
         One AXUIElementCopyMultipleAttributeValues call rather than eight
         AXUIElementCopyAttributeValue calls: same answers (verified node for
@@ -795,7 +795,7 @@ class UIElement:
     def describe_and_parent(self) -> tuple[dict, "UIElement | None"]:
         """describe() and the AX parent, from the same one batched call.
 
-        What keyhac.core.uitree reads for every node of a walk, so UINode's
+        What desktop_io.uitree reads for every node of a walk, so UINode's
         parent carries AXParent's meaning. Measured 2026-11-07: AXParent in
         the batch costs ~0.003 ms a node, against ~0.03-0.06 ms as a read of
         its own (discussion #92).
@@ -995,7 +995,7 @@ class UIElement:
         that is a different error from "this element has no AXRole", so a
         control that simply lacks the attribute is not mistaken for a dead one.
 
-        A fact, not a policy - `keyhac.core.uitree.StaleElement` is raised by
+        A fact, not a policy - `desktop_io.uitree.StaleElement` is raised by
         the layer that decides what to do about it.
         """
         err, _ = _ax(AS.AXUIElementCopyAttributeValue, self._ref, "AXRole", None)
@@ -1053,14 +1053,14 @@ class UIElement:
         # Answered by whichever application owns the point - so with one of
         # Keyhac's own windows there (a balloon, the chooser) it would be AX
         # into our own process (issue #173). Asked of the window server first.
-        if UIElement.keyhac_at_point(x, y):
+        if UIElement.own_window_at_point(x, y):
             return None
         err, element = _ax(AS.AXUIElementCopyElementAtPosition, 
             AS.AXUIElementCreateSystemWide(), x, y, None)
         return UIElement(element) if err == 0 and element else None
 
     @staticmethod
-    def keyhac_at_point(x: float, y: float) -> bool:
+    def own_window_at_point(x: float, y: float) -> bool:
         """Whether the front-most window at a screen point is Keyhac's own.
 
         CoreGraphics' window list, front to back - the window server's

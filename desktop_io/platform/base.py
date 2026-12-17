@@ -1,7 +1,7 @@
 """Platform abstraction interfaces.
 
 keyhac.core depends only on this module; the OS implementations live in
-keyhac.platform.mac (PyObjC) and keyhac.platform.win (ctypes).
+desktop_io.platform.mac (PyObjC) and desktop_io.platform.win (ctypes).
 """
 
 import errno
@@ -289,7 +289,7 @@ def main_thread_only(method):
     def dispatched(self, *args, **kwargs):
         # Imported here: platform modules load before the core is wired, and
         # this is the one call that needs the running Keymap.
-        from keyhac.core.wait import evaluate_on_main_thread
+        from desktop_io.wait import evaluate_on_main_thread
 
         return evaluate_on_main_thread(lambda: method(self, *args, **kwargs))
 
@@ -764,7 +764,7 @@ class WindowProvider(ABC):
         """First visible window matching the given patterns (fnmatch, '|'
         alternation, case-insensitive - the same matching as focus
         conditions). All given conditions must match."""
-        from keyhac.core.focus import match_window_fields
+        from desktop_io.focus import match_window_fields
         for window in self.list_windows():
             if match_window_fields(window, app, title, class_name):
                 return window

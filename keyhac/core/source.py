@@ -23,7 +23,7 @@ copying it onto every candidate would be storing what is already known.
 
 from typing import Any, Callable
 
-from keyhac.core.api_marks import warn_unless_callable_with
+from desktop_io.api_marks import warn_unless_callable_with
 from keyhac.core.candidate import Candidate, CandidatePreview
 
 

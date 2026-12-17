@@ -3,7 +3,7 @@
 import ctypes
 from ctypes import wintypes
 
-from keyhac.platform.base import ProcessMemory
+from desktop_io.platform.base import ProcessMemory
 
 
 class _ProcessMemoryCountersEx(ctypes.Structure):

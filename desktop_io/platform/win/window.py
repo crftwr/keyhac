@@ -14,8 +14,8 @@ import ctypes
 import os
 import sys
 
-from keyhac.platform.base import Window, WindowProvider
-from keyhac.core import log
+from desktop_io.platform.base import Window, WindowProvider
+from desktop_io import log
 
 logger = log.getLogger("WinWindow")
 
@@ -164,7 +164,7 @@ class WinWindow(Window):
     @property
     def element(self):
         """lazydocs: ignore"""
-        from keyhac.platform.win.uielement import UIElement
+        from desktop_io.platform.win.uielement import UIElement
         return UIElement.from_hwnd(self.hwnd)
 
     @property

@@ -6,10 +6,10 @@ Ported from keyhac-mac keyhac_input.py.  Differences:
 - flushes through the platform InputHook.send() batch API
 """
 
-from keyhac.core.const import *
-from keyhac.core.key import KeyCondition
-from keyhac.core.vk import KeyNames, get_key_names
-from keyhac.core import log
+from desktop_io.const import *
+from desktop_io.key import KeyCondition
+from desktop_io.vk import KeyNames, get_key_names
+from desktop_io import log
 
 logger = log.getLogger("Input")
 

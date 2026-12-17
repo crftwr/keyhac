@@ -48,10 +48,10 @@ import threading
 import time
 from typing import Any, Iterable
 
-from keyhac.core import log
-from keyhac.core.runtime import Runtime
-from keyhac.core.uitree import StaleElement, UINode
-from keyhac.core.wait import WaitTimeout, on_loop_thread, wait_for
+from desktop_io import log
+from desktop_io.runtime import Runtime
+from desktop_io.uitree import StaleElement, UINode
+from desktop_io.wait import WaitTimeout, on_loop_thread, wait_for
 
 logger = log.getLogger("Fill")
 

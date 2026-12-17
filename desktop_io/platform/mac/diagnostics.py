@@ -14,7 +14,7 @@ import signal
 import subprocess
 import threading
 
-from keyhac.platform.base import ProcessMemory
+from desktop_io.platform.base import ProcessMemory
 
 _SAMPLE = "/usr/bin/sample"
 _FOOTPRINT = "/usr/bin/footprint"

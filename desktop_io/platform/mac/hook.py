@@ -41,14 +41,14 @@ from typing import Callable, Sequence
 
 import Quartz
 
-from keyhac.platform.base import InputHook, KeyEvent
-from keyhac.core.const import (
+from desktop_io.platform.base import InputHook, KeyEvent
+from desktop_io.const import (
     MODKEY_ALT, MODKEY_ALT_L, MODKEY_ALT_R,
     MODKEY_CMD, MODKEY_CMD_L, MODKEY_CMD_R,
     MODKEY_CTRL, MODKEY_CTRL_L, MODKEY_CTRL_R,
     MODKEY_SHIFT, MODKEY_SHIFT_L, MODKEY_SHIFT_R,
 )
-from keyhac.core import log
+from desktop_io import log
 
 logger = log.getLogger("MacHook")
 
@@ -240,7 +240,7 @@ class MacInputHook(InputHook):
             None,
         )
         if self._event_tap is None:
-            from keyhac.platform.mac import accessibility_settings_path
+            from desktop_io.platform.mac import accessibility_settings_path
             raise RuntimeError(
                 "Failed to create the event tap. "
                 f"Check Accessibility permission ({accessibility_settings_path()}).")

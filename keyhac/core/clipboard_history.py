@@ -22,7 +22,7 @@ import os
 import re
 import time
 
-from keyhac.platform.base import ClipboardProvider, ClipboardSnapshot
+from desktop_io.platform.base import ClipboardProvider, ClipboardSnapshot
 from keyhac.core import log, permissions
 
 logger = log.getLogger("Clipboard")

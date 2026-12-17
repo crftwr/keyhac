@@ -22,14 +22,14 @@ import re
 import time
 import traceback
 
-from keyhac.core.act import click as _click, press as _press, _identity_of
-from keyhac.core.action import LaunchApplication, ThreadedAction
+from desktop_io.act import click as _click, press as _press, _identity_of
+from desktop_io.action import LaunchApplication, ThreadedAction
 from keyhac.core.candidate import Candidate, CandidatePreview
-from keyhac.core.const import MODKEY_ALT, MODKEY_SHIFT
-from keyhac.core.focus import match_window_fields
+from desktop_io.const import MODKEY_ALT, MODKEY_SHIFT
+from desktop_io.focus import match_window_fields
 from keyhac.core.keymap import Keymap
 from keyhac.core.source import CandidateSource
-from keyhac.core.uitree import read_attributes
+from desktop_io.uitree import read_attributes
 from keyhac.core import log
 
 logger = log.getLogger("CandidateSource")
@@ -667,7 +667,7 @@ def _shortcut_from(values) -> str:
     key = ""
     if virtual_key is not None:
         try:
-            from keyhac.core.vk import get_key_names
+            from desktop_io.vk import get_key_names
             key = get_key_names().vk_to_str(int(virtual_key))
         except Exception:
             key = ""
@@ -781,7 +781,7 @@ class KeyBindingsSource(CandidateSource):
 
 def _walk_bindings(table, path, rows, depth) -> None:
     """Flatten a key table onto `rows`, expanding multi-stroke prefixes."""
-    from keyhac.core.key import KeyTable
+    from desktop_io.key import KeyTable
     from keyhac.core.keymap import _key_text
 
     if table is None or depth > _PREFIX_MAX_DEPTH:
@@ -841,7 +841,7 @@ def _action_doc(action) -> str | None:
 
 def _continuation_text(action) -> str:
     """A line in the list of what else follows a multi-stroke prefix."""
-    from keyhac.core.key import KeyTable
+    from desktop_io.key import KeyTable
 
     return "›" if isinstance(action, KeyTable) else _action_text(action)
 
@@ -1285,7 +1285,7 @@ class ApplicationsSource(CandidateSource):
 
     #: The listing reads the file system or the shell's folder of applications
     #: and touches nothing of Keyhac's, so it belongs on a worker. It takes
-    #: 150-450 ms on Windows (see keyhac.platform.win.startmenu).
+    #: 150-450 ms on Windows (see desktop_io.platform.win.startmenu).
     background = True
 
     def __init__(self, name: str = None):
@@ -1598,7 +1598,7 @@ def _walk_controls(root):
     The `seen` set is not cycle paranoia. A table's cells are children of
     their row *and* of their column - the same element reached twice - so
     without it every cell of every table is reported twice
-    (`keyhac/core/uitree.py` measured this).
+    (`desktop_io/uitree.py` measured this).
     """
     seen = set()
     budget = [_CONTROLS_MAX_NODES]

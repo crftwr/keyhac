@@ -1,6 +1,6 @@
 """Portable traversal and search over the platform element trees.
 
-`keyhac/platform/mac/uielement.py` and `keyhac/platform/win/uielement.py` each
+`desktop_io/platform/mac/uielement.py` and `desktop_io/platform/win/uielement.py` each
 expose one element in their own OS's vocabulary - AX attribute names on macOS,
 UI Automation property names on Windows - and deliberately do not pretend to
 share one (see the Windows module's docstring).  This module is the portable
@@ -43,7 +43,7 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterator
 
-from keyhac.core.api_marks import preview
+from desktop_io.api_marks import preview
 
 
 class StaleElement(Exception):
@@ -417,14 +417,14 @@ class UINode:
 
     def press(self) -> None:
         """Press this element, by whichever action name the platform uses."""
-        from keyhac.core.fill import press
+        from desktop_io.fill import press
         press(self)
 
     def focus(self, timeout: float = None) -> bool:
         """Give this element keyboard focus; True when it actually landed.
 
         Landing is not instant, so the ask is repeated for `timeout` seconds
-        (`keyhac.core.fill.FOCUS_TIMEOUT` by default) before the answer is
+        (`desktop_io.fill.FOCUS_TIMEOUT` by default) before the answer is
         False.  Pass 0 to ask exactly once.
 
         Landed means on *this* element.  A container that merely holds the
@@ -434,7 +434,7 @@ class UINode:
         part of itself: a Windows combo box focuses its edit child, and that
         child is the thing to name.  `contains_focus()` tells the two apart.
         """
-        from keyhac.core.fill import focus
+        from desktop_io.fill import focus
         return focus(self, timeout)
 
     def has_focus(self) -> bool:
@@ -475,14 +475,14 @@ class UINode:
         """Write `text` into this field and prove it arrived.
 
         Returns the mechanism that worked; raises `FillFailed` when none did.
-        Takes the same options as `keyhac.core.fill.set_text`.
+        Takes the same options as `desktop_io.fill.set_text`.
         """
-        from keyhac.core.fill import set_text
+        from desktop_io.fill import set_text
         return set_text(self, text, **options)
 
     def set_checked(self, checked: bool) -> bool:
         """Set a checkbox, reading it first. True when it pressed."""
-        from keyhac.core.fill import set_checked
+        from desktop_io.fill import set_checked
         return set_checked(self, checked)
 
     # -- waiting, scoped to this subtree -------------------------------------
@@ -500,7 +500,7 @@ class UINode:
             max_nodes: Node budget for the walk.
             **criteria: As `find`.
         """
-        from keyhac.core.wait import wait_for_element
+        from desktop_io.wait import wait_for_element
         return wait_for_element(self, timeout=timeout, message=message,
                                 max_depth=max_depth, max_nodes=max_nodes,
                                 **criteria)
@@ -522,14 +522,14 @@ class UINode:
             max_nodes: Node budget for the walk.
             **criteria: As `find`.
         """
-        from keyhac.core.wait import wait_until_gone
+        from desktop_io.wait import wait_until_gone
         wait_until_gone(self, timeout=timeout, message=message,
                         max_depth=max_depth, max_nodes=max_nodes, **criteria)
 
     def wait_until_stable(self, quiet: float = 0.3, timeout: float = 10.0,
                           **bounds) -> None:
         """Wait until this subtree stops changing."""
-        from keyhac.core.wait import wait_for_stable
+        from desktop_io.wait import wait_for_stable
         wait_for_stable(self, quiet=quiet, timeout=timeout, **bounds)
 
     def _on_element(self, method: str):

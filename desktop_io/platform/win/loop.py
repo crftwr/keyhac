@@ -14,7 +14,7 @@ import sys
 import threading
 from typing import Callable
 
-from keyhac.platform.base import EventLoop
+from desktop_io.platform.base import EventLoop
 
 if sys.platform == "win32":
     from ctypes import wintypes
@@ -84,7 +84,7 @@ class WinEventLoop(EventLoop):
                     try:
                         callback()
                     except Exception:
-                        from keyhac.core import log
+                        from desktop_io import log
                         log.getLogger("WinLoop").error("Timer callback raised.")
                     continue
             user32.TranslateMessage(ctypes.byref(msg))
@@ -97,7 +97,7 @@ class WinEventLoop(EventLoop):
         timer_id = user32.SetTimer(None, 0, int(delay_seconds * 1000), NULL_TIMERPROC)
         if not timer_id:
             error = ctypes.get_last_error()
-            from keyhac.core import log
+            from desktop_io import log
             log.getLogger("WinLoop").error(
                 f"SetTimer failed: {error} ({ctypes.FormatError(error)})")
             return
@@ -113,7 +113,7 @@ class WinEventLoop(EventLoop):
         if not user32.PostThreadMessageW(
                 self._thread_id, WM_CALL_ON_MAIN_THREAD, 0, 0):
             error = ctypes.get_last_error()
-            from keyhac.core import log
+            from desktop_io import log
             log.getLogger("WinLoop").error(
                 f"PostThreadMessageW failed: {error} ({ctypes.FormatError(error)})")
 
@@ -126,5 +126,5 @@ class WinEventLoop(EventLoop):
             try:
                 callback()
             except Exception:
-                from keyhac.core import log
+                from desktop_io import log
                 log.getLogger("WinLoop").error("Main-thread callback raised.")

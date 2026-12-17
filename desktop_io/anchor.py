@@ -35,7 +35,7 @@ the element and 1.0 when it cannot answer, which is every platform whose
 coordinates were already logical.
 """
 
-from keyhac.core import log
+from desktop_io import log
 
 logger = log.getLogger("Anchor")
 

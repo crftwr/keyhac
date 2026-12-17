@@ -11,15 +11,15 @@ is immune to being accepted and ignored, which is why it is first; only the
 last two reach something that is not on screen, which is why they are there at
 all.
 
-`keyhac.core.fill` has a `press` of its own with different manners - it raises
+`desktop_io.fill` has a `press` of its own with different manners - it raises
 `FillFailed`, and tells a dead element from an unpressable one, which is what
 an action wants from a single named step. This is the ladder underneath.
 """
 
 import time
 
-from keyhac.core import log
-from keyhac.core.runtime import Runtime
+from desktop_io import log
+from desktop_io.runtime import Runtime
 
 logger = log.getLogger("Act")
 
@@ -255,7 +255,7 @@ def _is_at(element, point):
     # One of Keyhac's own windows over the point covers it, and is not asked
     # anything: our windows do not exist to the element API (issue #173), and
     # asking would be AX into our own process from whatever thread this is.
-    ours = getattr(type(element), "keyhac_at_point", None)
+    ours = getattr(type(element), "own_window_at_point", None)
     if ours is not None:
         try:
             if ours(point[0], point[1]):
@@ -348,7 +348,7 @@ def press(element) -> bool:
         # set_focus() is the act; whether it landed is a separate question,
         # and the strict one here - an element that merely *contains* the
         # focus was not pressed.
-        from keyhac.core.fill import _ask_for_focus
+        from desktop_io.fill import _ask_for_focus
         if _ask_for_focus(element):
             logger.debug("Nothing pressed it; the focus was put on it instead.")
             return True

@@ -2,7 +2,7 @@
 
     python tools/win_focus_pass.py
 
-THE QUESTION.  `keyhac/platform/win/uielement.py`'s `set_focus()` returns
+THE QUESTION.  `desktop_io/platform/win/uielement.py`'s `set_focus()` returns
 whether `IUIAutomationElement::SetFocus` returned S_OK - whether the call was
 *accepted*.  Its macOS twin reads the focus back and returns whether it
 actually *landed*.  If acceptance is not landing, `keyhac.core.fill.set_text()`
@@ -63,7 +63,7 @@ user32 = ctypes.WinDLL("user32", use_last_error=True)
 
 # Mandatory on 64-bit: ctypes defaults restype to c_int, which truncates a
 # pointer-sized HWND to 32 bits into a handle that looks plausible and matches
-# nothing.  Same trap keyhac/platform/win/focus.py calls out.
+# nothing.  Same trap desktop_io/platform/win/focus.py calls out.
 user32.GetForegroundWindow.argtypes = []
 user32.GetForegroundWindow.restype = ctypes.c_void_p
 user32.GetFocus.argtypes = []

@@ -7,8 +7,8 @@ FakeImeProvider a settable IME state.
 
 from typing import Callable, Sequence
 
-from keyhac.core.vk import get_key_names
-from keyhac.platform.base import (InputHook, FocusProvider, Focus, KeyEvent,
+from desktop_io.vk import get_key_names
+from desktop_io.platform.base import (InputHook, FocusProvider, Focus, KeyEvent,
                                   ImeProvider)
 
 
@@ -80,7 +80,7 @@ class FakeInputHook(InputHook):
     def char_for_key(self, vk: int, mod: int = 0) -> str | None:
         """A small US-layout stand-in for the OS translation, so the tests
         can exercise the punctuation path without a real keyboard."""
-        from keyhac.core.const import (
+        from desktop_io.const import (
             MODKEY_CMD, MODKEY_CMD_L, MODKEY_CMD_R,
             MODKEY_CTRL, MODKEY_CTRL_L, MODKEY_CTRL_R,
             MODKEY_SHIFT, MODKEY_SHIFT_L, MODKEY_SHIFT_R,

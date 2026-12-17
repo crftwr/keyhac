@@ -12,7 +12,7 @@ A process-wide `KeyNames` instance is selected with `init_key_names()`
 (normally called by Keymap.configure with the platform and detected layout).
 """
 
-from keyhac.core.const import *
+from desktop_io.const import *
 
 # --------------------------------------------------------------------------
 # macOS virtual key codes (Carbon kVK_*)

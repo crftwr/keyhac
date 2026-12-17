@@ -45,8 +45,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from keyhac.core import log
-from keyhac.core.uitree import UINode, get_ui_tree, read_attributes
+from desktop_io import log
+from desktop_io.uitree import UINode, get_ui_tree, read_attributes
 
 logger = log.getLogger("UI")
 
@@ -159,7 +159,7 @@ class Condition:
 
         lazydocs: ignore
         """
-        from keyhac.core.wait import wait_for
+        from desktop_io.wait import wait_for
         return wait_for(lambda: self.check(ui), timeout=timeout,
                         message=message or str(self))
 
@@ -259,7 +259,7 @@ class Front(Condition):
 
     def check(self, ui):
         """lazydocs: ignore"""
-        from keyhac.core.focus import match_window_fields
+        from desktop_io.focus import match_window_fields
         active = ui._keymap.get_active_window()
         if active is None:
             return None
@@ -359,7 +359,7 @@ class Reads(Condition):
 
     def check(self, ui):
         """lazydocs: ignore"""
-        from keyhac.core.uitree import match_pattern, match_role
+        from desktop_io.uitree import match_pattern, match_role
 
         if self.target is None:
             return None
@@ -429,7 +429,7 @@ class Stable(Condition):
 
     def wait(self, ui, timeout: float, message: str = None):
         """lazydocs: ignore"""
-        from keyhac.core.wait import wait_for_stable
+        from desktop_io.wait import wait_for_stable
 
         root = self.within if self.within is not None else ui.window()
         if root is None:
@@ -552,7 +552,7 @@ class UI:
         windows open, or an application whose settings live in a second one.
         Each node's `name` is that window's title.
         """
-        from keyhac.core.focus import match_window_fields
+        from desktop_io.focus import match_window_fields
 
         out = []
         for window in self._keymap.list_windows():
@@ -626,7 +626,7 @@ class UI:
         Raises:
             WaitTimeout: The condition never became true.
         """
-        from keyhac.core.wait import wait_for
+        from desktop_io.wait import wait_for
         if not callable(condition):
             # The value knows how to wait for itself: polling a predicate,
             # unless its question is about a stretch of time.
@@ -671,7 +671,7 @@ class UI:
         and code that does not ask is visibly the weaker code rather than
         silently the unlucky code.
 
-        **The act is the whole ladder** (`keyhac.core.act`): a click where the
+        **The act is the whole ladder** (`desktop_io.act`): a click where the
         screen can prove the control is at the point about to be clicked, the
         platform's press behind it, the focus last. An action never writes the
         fallback itself, for the same reason `set_text` owns paste-then-type
@@ -724,7 +724,7 @@ class UI:
                 wizard's "Next", is therefore a success once `until` holds;
                 this is raised only when it never does.
         """
-        from keyhac.core.act import act_on
+        from desktop_io.act import act_on
 
         target = self._target(locator, within, node, timeout)
         # The precondition #61 asks for: the screen may have moved between
@@ -914,7 +914,7 @@ class UI:
                 between one turn and the next, and `until` never held by the
                 timeout.
         """
-        from keyhac.core.act import scroll as turn
+        from desktop_io.act import scroll as turn
 
         named = locator is not None or node is not None
         view = (self._target(locator, within, node, timeout)
@@ -971,7 +971,7 @@ class UI:
             WaitTimeout: The path was not there.
             ValueError: This platform has no menu bar.
         """
-        from keyhac.core.act import act_on
+        from desktop_io.act import act_on
 
         if not path:
             raise ValueError("menu() needs a menu path")
@@ -988,7 +988,7 @@ class UI:
         lazydocs: ignore
         """
         def find():
-            from keyhac.core.uitree import get_ui_tree, match_pattern
+            from desktop_io.uitree import get_ui_tree, match_pattern
 
             focused = self.focused()
             element = getattr(focused, "element", None)
@@ -1067,7 +1067,7 @@ class UI:
 
         lazydocs: ignore
         """
-        from keyhac.core.uitree import StaleElement
+        from desktop_io.uitree import StaleElement
 
         plural = 's' if attempts != 1 else ''
         if locator is not None:
@@ -1174,8 +1174,8 @@ class UI:
 
         lazydocs: ignore
         """
-        from keyhac.core.uitree import StaleElement
-        from keyhac.core.wait import (WaitTimeout, wait_for,
+        from desktop_io.uitree import StaleElement
+        from desktop_io.wait import (WaitTimeout, wait_for,
                                       _refuse_to_block_the_loop)
 
         if until is None and given is None:
@@ -1254,7 +1254,7 @@ class UI:
 
         lazydocs: ignore
         """
-        from keyhac.core.wait import WaitTimeout, wait_for
+        from desktop_io.wait import WaitTimeout, wait_for
 
         try:
             return wait_for(holds, timeout=max(deadline - time.monotonic(), 0.0),
@@ -1271,7 +1271,7 @@ class UI:
 
         lazydocs: ignore
         """
-        from keyhac.core.wait import WaitTimeout, wait_for
+        from desktop_io.wait import WaitTimeout, wait_for
 
         left = max(deadline - time.monotonic(), 0.0)
         try:
@@ -1290,7 +1290,7 @@ class UI:
         `node.set_text()` already does this around its own paste; this is for
         an action that uses the clipboard for something else.
         """
-        from keyhac.core.fill import preserve_clipboard
+        from desktop_io.fill import preserve_clipboard
         with preserve_clipboard():
             yield
 
@@ -1430,7 +1430,7 @@ class UI:
         area and input source) take themselves there. It remains for a
         platform call of your own that has to run on the loop thread.
         """
-        from keyhac.core.wait import evaluate_on_main_thread
+        from desktop_io.wait import evaluate_on_main_thread
         return evaluate_on_main_thread(func)
 
     # -- internals -------------------------------------------------------------
@@ -1438,10 +1438,10 @@ class UI:
     def _platform_elements(self):
         """The platform's UIElement class, or None where there is not one."""
         if self._keymap.platform == "mac":
-            from keyhac.platform.mac.uielement import UIElement
+            from desktop_io.platform.mac.uielement import UIElement
             return UIElement
         if self._keymap.platform == "windows":
-            from keyhac.platform.win.uielement import UIElement
+            from desktop_io.platform.win.uielement import UIElement
             return UIElement
         return None
 

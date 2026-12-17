@@ -236,7 +236,7 @@ ui.click(SAVE, within=dialog, until=ui.Appears(SAVE_PANEL))
 
 **Without `until` it presses once.** A blind retry double-acts - double-save, double-submit - so the retry is the caller's to ask for, and code that does not ask is visibly the weaker code rather than silently the unlucky code. 
 
-**The act is the whole ladder** (`keyhac.core.act`): a click where the screen can prove the control is at the point about to be clicked, the platform's press behind it, the focus last. An action never writes the fallback itself, for the same reason `set_text` owns paste-then-type rather than leaving it to every caller. 
+**The act is the whole ladder** (`desktop_io.act`): a click where the screen can prove the control is at the point about to be clicked, the platform's press behind it, the focus last. An action never writes the fallback itself, for the same reason `set_text` owns paste-then-type rather than leaving it to every caller. 
 
 
 
@@ -819,7 +819,7 @@ focus(timeout: 'float' = None) → bool
 
 Give this element keyboard focus; True when it actually landed. 
 
-Landing is not instant, so the ask is repeated for `timeout` seconds (`keyhac.core.fill.FOCUS_TIMEOUT` by default) before the answer is False.  Pass 0 to ask exactly once. 
+Landing is not instant, so the ask is repeated for `timeout` seconds (`desktop_io.fill.FOCUS_TIMEOUT` by default) before the answer is False.  Pass 0 to ask exactly once. 
 
 Landed means on *this* element.  A container that merely holds the focused control - a group, a document, a window - answers False, since a keystroke sent on its word would go to whichever control inside it actually has the focus.  So does a control that hands its focus to a part of itself: a Windows combo box focuses its edit child, and that child is the thing to name.  `contains_focus()` tells the two apart. 
 
@@ -914,7 +914,7 @@ set_text(text: 'str', **options) → str
 
 Write `text` into this field and prove it arrived. 
 
-Returns the mechanism that worked; raises `FillFailed` when none did. Takes the same options as `keyhac.core.fill.set_text`. 
+Returns the mechanism that worked; raises `FillFailed` when none did. Takes the same options as `desktop_io.fill.set_text`. 
 
 ---
 

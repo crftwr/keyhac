@@ -73,9 +73,9 @@ import os
 import sys
 import time
 
-from keyhac.platform.base import FocusProvider, Focus
-from keyhac.core.focus import CUT_SHORT_FOCUS_RETRY, FOCUS_PATH_TRANS_TABLE
-from keyhac.core import log
+from desktop_io.platform.base import FocusProvider, Focus
+from desktop_io.focus import CUT_SHORT_FOCUS_RETRY, FOCUS_PATH_TRANS_TABLE
+from desktop_io import log
 
 logger = log.getLogger("WinFocus")
 
@@ -129,7 +129,7 @@ class NativeWindow:
     """Minimal Win32 window wrapper exposed as Focus.native.
 
     Deliberately HWND-level: the semantic element tree is UIElement (see
-    keyhac/platform/win/uielement.py), reachable as Focus.element.
+    desktop_io/platform/win/uielement.py), reachable as Focus.element.
     """
 
     def __init__(self, hwnd):
@@ -197,7 +197,7 @@ class WinFocusProvider(FocusProvider):
         - one cross-process call, 1.6-3.5 ms warm, without the ~33 ms path
         walk an action does not need.
         """
-        from keyhac.platform.win.uielement import UIElement
+        from desktop_io.platform.win.uielement import UIElement
 
         try:
             return UIElement.from_focus()
@@ -286,8 +286,8 @@ class WinFocusProvider(FocusProvider):
     @staticmethod
     def _read_focused_element():
         """(UIElement or None, whether a UIA timeout cut the read short)."""
-        from keyhac.core.uitree import Unresponsive
-        from keyhac.platform.win.uielement import UIElement
+        from desktop_io.uitree import Unresponsive
+        from desktop_io.platform.win.uielement import UIElement
 
         try:
             return UIElement.from_focus(), False
@@ -308,7 +308,7 @@ class WinFocusProvider(FocusProvider):
         process that has exited (2.35 ms, and "cannot say"), and "cannot say"
         is read as a change: rebuilding is always correct, reusing is not.
         """
-        from keyhac.platform.win.uielement import _same_element
+        from desktop_io.platform.win.uielement import _same_element
 
         previous = self._element
         if element is None or previous is None:
@@ -322,7 +322,7 @@ class WinFocusProvider(FocusProvider):
         """(path, focused UIElement). The UIA control hierarchy from the
         application down to *element* - the focused element get_focus has
         already read - or the window-level path when there is none."""
-        from keyhac.core.uitree import Unresponsive
+        from desktop_io.uitree import Unresponsive
 
         # Same shape, one level deep - patterns written against the full
         # path still parse, they just cannot match below the window.

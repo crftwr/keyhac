@@ -369,7 +369,7 @@ class MemoryReports:
 
 
 def _evaluate_on_main_thread(func, timeout: float):
-    from keyhac.core.wait import evaluate_on_main_thread
+    from desktop_io.wait import evaluate_on_main_thread
     return evaluate_on_main_thread(func, timeout=timeout)
 
 
@@ -385,7 +385,7 @@ def _report_written(keymap, what: str, folder: str, error) -> None:
 
 def _cancel(name: str) -> None:
     """Stop the running action filed under `name` - what Esc does."""
-    from keyhac.core.action import ThreadedAction
+    from desktop_io.action import ThreadedAction
 
     with ThreadedAction._running_lock:
         running = tuple(ThreadedAction._running)

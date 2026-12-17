@@ -15,17 +15,17 @@ import time
 import traceback
 from typing import Callable
 
-from keyhac.core.const import *
-from keyhac.core.vk import get_key_names
-from keyhac.core.key import KeyCondition, KeyTable
-from keyhac.core.focus import FocusCondition
-from keyhac.core.runtime import Runtime
+from desktop_io.const import *
+from desktop_io.vk import get_key_names
+from desktop_io.key import KeyCondition, KeyTable
+from desktop_io.focus import FocusCondition
+from desktop_io.runtime import Runtime
 from keyhac.core import log, permissions
-from keyhac.core.api_marks import deprecated_alias, follow_renamed_overrides
-from keyhac.core.action import ThreadedAction
-from keyhac.core.uitree import Unresponsive, one_timeout_per_key_event
+from desktop_io.api_marks import deprecated_alias, follow_renamed_overrides
+from desktop_io.action import ThreadedAction
+from desktop_io.uitree import Unresponsive, one_timeout_per_key_event
 from keyhac.core.config import Config
-from keyhac.platform.base import InputHook, FocusProvider, Focus, KeyEvent
+from desktop_io.platform.base import InputHook, FocusProvider, Focus, KeyEvent
 
 logger = log.getLogger("Keymap")
 

@@ -10,13 +10,13 @@ import time
 import ApplicationServices as AS
 from AppKit import NSWorkspace
 
-from keyhac.platform.base import FocusProvider, Focus
-from keyhac.core.uitree import Unresponsive
-from keyhac.platform.mac.uielement import (
+from desktop_io.platform.base import FocusProvider, Focus
+from desktop_io.uitree import Unresponsive
+from desktop_io.platform.mac.uielement import (
     AX_MESSAGING_TIMEOUT, UIElement, _ax_get, app_name_of,
     focused_application, focused_element)
-from keyhac.core.focus import CUT_SHORT_FOCUS_RETRY, FOCUS_PATH_TRANS_TABLE
-from keyhac.core import log
+from desktop_io.focus import CUT_SHORT_FOCUS_RETRY, FOCUS_PATH_TRANS_TABLE
+from desktop_io import log
 
 logger = log.getLogger("MacFocus")
 

@@ -12,9 +12,9 @@ import ntpath
 import os
 import sys
 
-from keyhac.core import log
-from keyhac.platform.base import AppControl
-from keyhac.platform.win.startmenu import (
+from desktop_io import log
+from desktop_io.platform.base import AppControl
+from desktop_io.platform.win.startmenu import (
     find_start_menu_app, forget_start_menu_apps, scan_start_menu)
 
 logger = log.getLogger("WinApps")
@@ -25,7 +25,7 @@ if sys.platform == "win32":
     # Foregrounding delegates to WinWindow.activate(), which carries the
     # AttachThreadInput foreground-lock workaround (a background process --
     # Keyhac at chooser-open time -- is refused a plain SetForegroundWindow).
-    from keyhac.platform.win.window import WinWindow
+    from desktop_io.platform.win.window import WinWindow
 
     user32 = ctypes.WinDLL("user32", use_last_error=True)
 

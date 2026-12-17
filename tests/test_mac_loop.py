@@ -1,4 +1,4 @@
-"""macOS event loop main-thread dispatch (keyhac/platform/mac/loop.py) - live.
+"""macOS event loop main-thread dispatch (desktop_io/platform/mac/loop.py) - live.
 
 Runs a real CFRunLoop on the test's own thread and hands work to it from a
 worker, which is the only way to prove the two halves that matter: that the

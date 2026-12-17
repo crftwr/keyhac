@@ -36,9 +36,9 @@ Consequences for the shared engine:
    replay-source design — adopted for both OSes; on Windows, distinguish via two
    `dwExtraInfo` signatures).
 
-## Interfaces (`keyhac/platform/base.py`)
+## Interfaces (`desktop_io/platform/base.py`)
 
-`keyhac/platform/base.py` is the authoritative definition (docstrings included);
+`desktop_io/platform/base.py` is the authoritative definition (docstrings included);
 summary of the surface:
 
 - **`KeyEvent`** — `vk` (OS-native virtual key code), `down`,
@@ -62,7 +62,7 @@ summary of the surface:
   sequence number on Windows, changeCount on macOS).
 - **`AppControl`** — `activate_pid`, `launch`, `edit_file(path, editor=None)`.
   On Windows, `launch` looks a bare name up in the Start menu first
-  (`platform/win/startmenu.py`).
+  (`desktop_io/platform/win/startmenu.py`).
 - **`Window` / `WindowProvider`** — portable window objects and
   find/enumerate/activate/geometry queries (`screen_frames`, `screen_work_frames`,
   `window_frames`); thread contract documented in
@@ -73,7 +73,7 @@ summary of the surface:
   argument would split the contract between the two OSes. See
   [../configuration.md](../configuration.md#ime).
 
-## Windows implementation notes (`keyhac/platform/win/`, ctypes)
+## Windows implementation notes (`desktop_io/platform/win/`, ctypes)
 
 Reimplements what pyauto provided, in ctypes (PuiKit's `_win32_native.py` shows the
 house style for raw-ctypes Win32/COM):
@@ -146,7 +146,7 @@ house style for raw-ctypes Win32/COM):
   events for output commands, relative moves injected as absolute
   virtual-desktop positions so pointer acceleration cannot distort them.
 
-## macOS implementation notes (`keyhac/platform/mac/`, PyObjC)
+## macOS implementation notes (`desktop_io/platform/mac/`, PyObjC)
 
 Reimplements keyhac-mac's Swift `KeyhacCore_Hook/UIElement/Clipboard` in Python.
 `pyobjc-framework-Quartz` exposes `CGEventTapCreate`/`CGEventPost`;
@@ -222,7 +222,7 @@ a few AX calls need `objc.loadBundleFunctions`-style care).
 ## Keycode & layout strategy
 
 - Engine-level key names are **portable strings** (`"A"`, `"Semicolon"`, `"F13"`,
-  `"Cmd"`, `"Win"`, …). `core/vk.py` owns two per-OS tables mapping name ↔ native vk,
+  `"Cmd"`, `"Win"`, …). `desktop_io/vk.py` owns two per-OS tables mapping name ↔ native vk,
   with US/JIS variants chosen via `InputHook.keyboard_layout()` (both predecessors
   already ship these tables; merge them: keyhac-win `str_vk_table_*`, keyhac-mac
   `keyhac_const.py` + `keyhac_key.py`).

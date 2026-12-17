@@ -149,6 +149,12 @@ def _parse_directory(extensions_dir: str) -> dict[str, _Parsed]:
     return parsed
 
 
+def _internal(module: str) -> bool:
+    """Whether `module` is behind the public `keyhac` package: one of Keyhac's own
+    submodules, or the library it is built on."""
+    return module.startswith("keyhac.") or module.partition(".")[0] == "desktop_io"
+
+
 def import_warnings(source: str) -> list[str]:
     """What is wrong with what `source` imports from Keyhac, one line per import.
 
@@ -159,8 +165,8 @@ def import_warnings(source: str) -> list[str]:
     a file that does not parse has nothing to say here, and says it elsewhere.
     """
     import keyhac
-    import keyhac.core.ui as ui_module
-    from keyhac.core.api_marks import is_deprecated
+    import desktop_io.ui as ui_module
+    from desktop_io.api_marks import is_deprecated
 
     try:
         tree = ast.parse(source)
@@ -172,7 +178,8 @@ def import_warnings(source: str) -> list[str]:
     def instead(module: str, name: str) -> str:
         if name in public:
             return f"use `from keyhac import {name}`"
-        if module == "keyhac.core.ui" and name[:1].isupper() and hasattr(ui_module, name):
+        if module in ("keyhac.core.ui", "desktop_io.ui") and \
+                name[:1].isupper() and hasattr(ui_module, name):
             return f"reach it through keymap.ui or self.ui, as `ui.{name}`"
         return "it is internal to Keyhac and can change in any release"
 
@@ -180,12 +187,12 @@ def import_warnings(source: str) -> list[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name.startswith("keyhac."):
+                if _internal(alias.name):
                     warnings.append(f"line {node.lineno}: `import {alias.name}` is internal "
                                     f"to Keyhac and can change in any release; import the "
                                     f"public names from `keyhac`")
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            internal = node.module.startswith("keyhac.")
+            internal = _internal(node.module)
             if not internal and node.module != "keyhac":
                 continue
             for alias in node.names:
@@ -403,7 +410,7 @@ class Loader:
         # becomes a fact. Shadowing the name is far-fetched, but the caller
         # relies on the real base's cancellable() and would otherwise fail with
         # an AttributeError on a thread nobody is watching.
-        from keyhac.core.action import ThreadedAction
+        from desktop_io.action import ThreadedAction
         if not isinstance(instance, ThreadedAction):
             raise KeyError(f"{action.name} does not subclass keyhac's "
                            f"ThreadedAction, so it cannot be run from here")

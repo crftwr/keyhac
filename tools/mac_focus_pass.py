@@ -12,7 +12,7 @@ independent sources and cross-checks neither:
 So `focus.app_name` can name a different application than `focus.element`
 belongs to.  That is not only a reporting problem: `app_name` is what
 `define_keytable(app=...)` matches on, so a divergence silently selects the
-wrong key table.  `get_active_window()` (`keyhac/platform/mac/window.py`) asks
+wrong key table.  `get_active_window()` (`desktop_io/platform/mac/window.py`) asks
 only the first source, and was once seen naming VS Code while the operator was
 in another application.
 

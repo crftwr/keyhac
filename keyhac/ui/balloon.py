@@ -4,7 +4,7 @@ Restores keyhac-win's popBalloon/closeBalloon (multi-stroke help, macro
 status).  Placement is keyhac-win's too, and it lives in `pop` for the same
 reason it was never a parameter there: a balloon answers a keystroke, so it
 belongs where the keystroke was typed.  Under the caret when one can be read
-and believed (`keyhac.core.anchor`), then under the focused control, then on
+and believed (`desktop_io.anchor`), then under the focused control, then on
 the focused window's title bar, and with none of those the top-right of the
 main screen's work area - which is where a balloon with nothing to point at
 belongs.
@@ -95,7 +95,7 @@ def focus_anchor(keymap):
     """
     if keymap is None:
         return None, None
-    from keyhac.core.anchor import popup_anchor
+    from desktop_io.anchor import popup_anchor
     element = _focused_element_now(keymap)
     if element is None:
         element = getattr(getattr(keymap, "focus", None), "element", None)
@@ -308,7 +308,7 @@ class BalloonManager:
             logger.debug(f"Balloon in the corner {corner}: nothing to place "
                          f"it against, not even a window.")
             return corner
-        from keyhac.core.anchor import place_below, place_over_top
+        from desktop_io.anchor import place_below, place_over_top
         base_w, base_h = self._backend.base_size
         columns = min(_MAX_WIDTH_UNITS, len(text))
         lines = max(1, -(-len(text) // _MAX_WIDTH_UNITS))

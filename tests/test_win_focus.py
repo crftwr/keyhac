@@ -1,7 +1,7 @@
 """Windows focus provider + UI Automation element access.
 
 These pin the hand-written COM vtable slot indices in
-keyhac/platform/win/uielement.py: a wrong index silently calls a *different*
+desktop_io/platform/win/uielement.py: a wrong index silently calls a *different*
 method, so every accessor is cross-checked against the Win32 answer for the
 same window rather than merely asserted non-None. (That is how the
 BoundingRectangle slot was caught returning NaNs from a doubles-vs-LONGs
