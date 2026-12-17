@@ -19,7 +19,7 @@ an action wants from a single named step. This is the ladder underneath.
 import time
 
 from keyhac.core import log
-from keyhac.core.keymap import Keymap
+from keyhac.core.runtime import Runtime
 
 logger = log.getLogger("Act")
 
@@ -86,8 +86,8 @@ def click(element) -> Acted:
     The pointer goes back where the user left it: parked on the control it
     would raise a tooltip and change what their next click means.
     """
-    keymap = Keymap.get_instance()
-    if keymap is None:
+    runtime = Runtime.get_instance()
+    if runtime is None:
         return Acted("", "unknown")
     rect = _rect_of(element)
     if rect is None or rect[2] <= 0 or rect[3] <= 0:
@@ -107,11 +107,11 @@ def click(element) -> Acted:
             return Acted("", "unknown")
         logger.debug(f"Not clicking {point}: something else is there.")
         return Acted("", "covered")
-    origin = keymap.cursor_pos()
+    origin = runtime.cursor_pos()
     if origin is None:
         return Acted("", "unknown")
     try:
-        with keymap.get_input_context() as ctx:
+        with runtime.get_input_context() as ctx:
             ctx.send_mouse_move(point[0] - origin[0], point[1] - origin[1])
             ctx.send_mouse_button("left")
             ctx.send_mouse_move(origin[0] - point[0], origin[1] - point[1])
@@ -188,8 +188,8 @@ def scroll(element, notches: float) -> Acted:
     virtualised list materialises its rows on scroll, which is the case this
     exists for.
     """
-    keymap = Keymap.get_instance()
-    if keymap is None:
+    runtime = Runtime.get_instance()
+    if runtime is None:
         return Acted("", "unknown")
     rect = _rect_of(element)
     if rect is None or rect[2] <= 0 or rect[3] <= 0:
@@ -198,11 +198,11 @@ def scroll(element, notches: float) -> Acted:
     at = _is_at(element, point)
     if at is not True:
         return Acted("", "covered" if at is False else "unknown")
-    origin = keymap.cursor_pos()
+    origin = runtime.cursor_pos()
     if origin is None:
         return Acted("", "unknown")
     try:
-        with keymap.get_input_context() as ctx:
+        with runtime.get_input_context() as ctx:
             ctx.send_mouse_move(point[0] - origin[0], point[1] - origin[1])
             ctx.send_mouse_wheel(notches)
             ctx.send_mouse_move(origin[0] - point[0], origin[1] - point[1])
@@ -347,8 +347,7 @@ def press(element) -> bool:
     try:
         # set_focus() is the act; whether it landed is a separate question,
         # and the strict one here - an element that merely *contains* the
-        # focus was not pressed. Imported inside the function, as fill's own
-        # Keymap import is, to keep the module-level graph acyclic.
+        # focus was not pressed.
         from keyhac.core.fill import _ask_for_focus
         if _ask_for_focus(element):
             logger.debug("Nothing pressed it; the focus was put on it instead.")

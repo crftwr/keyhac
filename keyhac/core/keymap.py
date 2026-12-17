@@ -16,10 +16,10 @@ import traceback
 from typing import Callable
 
 from keyhac.core.const import *
-from keyhac.core.vk import init_key_names, get_key_names
+from keyhac.core.vk import get_key_names
 from keyhac.core.key import KeyCondition, KeyTable
 from keyhac.core.focus import FocusCondition
-from keyhac.core.input import InputContext
+from keyhac.core.runtime import Runtime
 from keyhac.core import log, permissions
 from keyhac.core.api_marks import deprecated_alias, follow_renamed_overrides
 from keyhac.core.action import ThreadedAction
@@ -172,7 +172,7 @@ _INTERNAL_WIRING = "it is internal to Keyhac, with no public replacement"
 _INTERNAL_WIRING = "it is internal to Keyhac, with no public replacement"
 
 
-class Keymap:
+class Keymap(Runtime):
     """Manages key tables and executes key action translations.
 
     One Keymap exists per Keyhac process.  The configuration file receives it
@@ -187,8 +187,6 @@ class Keymap:
             receiving the path.  Empty (the default) picks a platform default.
         replay_buffer: The keystroke buffer behind the keyboard macro actions.
     """
-
-    _instance = None
 
     # Public only in the naming sense, and renamed in 2.x (#278). The old names stay
     # until the next major (doc/dev/next-major.md).
@@ -217,7 +215,7 @@ class Keymap:
         Returns:
             The Keymap instance, or None before one has been created.
         """
-        return Keymap._instance
+        return Runtime._instance
 
     def __init__(self,
                  hook: InputHook,
@@ -231,40 +229,27 @@ class Keymap:
         lazydocs: ignore
         """
 
-        self._hook = hook
-        self._focus_provider = focus_provider
-        self.platform = platform  # "windows" | "mac"
+        super().__init__(hook, focus_provider, platform)
 
         self._config_path = config_path or os.path.expanduser("~/.keyhac/config.py")
         self._template_path = template_path or os.path.join(
             os.path.dirname(os.path.dirname(__file__)), "_config.py")
 
-        # Serializes key dispatch and virtual input against worker threads.
-        # RLock: actions triggered from the hook may open an InputContext.
-        self._lock = threading.RLock()
-
         self._keytable_list = []            # list of (FocusCondition, KeyTable)
         self._all_keytables = []            # every table define_keytable created
         self._multi_stroke_keytable = None  # active multi-stroke KeyTable
-        self._modal_input = None            # sticky key grab - see _push_modal_input
         self._modal_passthrough = None      # its owner's say - _modal_fallback
-        self._modal_text = None             # where the grab's text output goes
         self._modal_focus = None            # what the tables see while grabbed
         self._real_keytable = {}            # the tables the real focus picks
         self._unified_keytable = {}         # merged assignments of active tables
-        self._vk_mod_map = {}               # vk -> modifier bit
         self._vk_vk_map = {}                # replace_key map
         self._focus_path = None
         self._focus_key = None              # see _check_focus_change
         self._focus = None                  # Focus snapshot
-        self._modifier = 0                  # tracked modifier state
         self._last_keydown = None           # for one-shot detection
         self.editor = ""                    # edit_config's editor: app name/path or callable(path)
 
-        # Wired by main(): platform services + clipboard history + UI hooks
-        self.app_control = None             # platform AppControl
-        self.window_provider = None         # platform WindowProvider (may be None)
-        self.ime_provider = None            # platform ImeProvider (may be None)
+        # Wired by main(): clipboard history + UI hooks
         self._clipboard_history = None      # core ClipboardHistory
         self._mcp_server = None             # MCPServer while enabled
         self._mcp_timer = None              # closes the window on its own
@@ -273,12 +258,9 @@ class Keymap:
         self.on_mouse_button = None         # callable() - see _on_mouse_event
         self.on_key_handled = None          # callable(binding, seconds) - see _on_key_event
         self._handled_binding = None
-        self._main_thread_dispatcher = None  # callable(callback) - see below
 
         from keyhac.core.replay import KeyReplayBuffer
         self.replay_buffer = KeyReplayBuffer()
-
-        Keymap._instance = self
 
     # ------------------------------------------------------------------
     # Configuration
@@ -306,8 +288,6 @@ class Keymap:
             if self._vk_mod_map and self._hook.installed:
                 self._release_modifier_all()
 
-            init_key_names(self.platform, self._hook.keyboard_layout())
-
             # What the configuration script builds, kept so a script that
             # fails half way can be undone. Emptied before it runs because the
             # script adds to these; without the copy a failed reload left the
@@ -327,9 +307,9 @@ class Keymap:
             self._focus = None
             self._modifier = 0
             self.editor = ""
-            self._vk_mod_map = dict(get_key_names().modifier_vk_map)
+            self._read_keyboard_layout()
             # Layout-dependent like every other vk, so it cannot outlive the
-            # init_key_names() above.
+            # layout just read.
             self._escape_vk_cached = None
 
             logger.info("Loading configuration script.")
@@ -768,56 +748,6 @@ class Keymap:
             self._keytable_list.append((focus_condition, keytable))
         return keytable
 
-    def get_input_context(self, replay: bool = False) -> InputContext:
-        """Get a key input context to send a batch of virtual key events.
-
-        ```python
-        with keymap.get_input_context() as ctx:
-            ctx.send_key("Ctrl-C")
-        ```
-
-        Args:
-            replay: Re-evaluate the injected events through the keymap
-                (what the keyboard macro playback uses).
-
-        Returns:
-            An InputContext, to be used as a context manager.
-        """
-        return InputContext(self, replay)
-
-    # ------------------------------------------------------------------
-    # Main-thread dispatch
-
-    def _set_main_thread_dispatcher(self, dispatcher) -> None:
-        """Wired by main() with whichever loop is actually running: PuiKit's
-        Backend.call_on_main_thread with the console up, the platform
-        EventLoop's under --no-ui.  *dispatcher* takes a single callable.
-        """
-        self._main_thread_dispatcher = dispatcher
-
-    def call_on_main_thread(self, callback) -> None:
-        """Run a callback on the thread that owns the event loop.
-
-        Thread-safe. Keyhac's own API does not need it from a worker -
-        elements, windows and the verbs run on the calling thread, and what
-        cannot takes itself to the loop - so this is for a platform call of
-        your own that must run on the event-loop thread, or for touching
-        Keyhac's own UI.
-
-        Args:
-            callback: Called with no arguments.
-
-        Note:
-            With no loop wired - Keyhac used as a library, or under test - the
-            callback runs inline on the calling thread, which is what the code
-            did everywhere before a dispatcher existed.
-        """
-        dispatcher = self._main_thread_dispatcher
-        if dispatcher is None:
-            callback()
-            return
-        dispatcher(callback)
-
     # ------------------------------------------------------------------
     # Hook entry points (called synchronously on the event-loop thread)
 
@@ -871,29 +801,6 @@ class Keymap:
                 return bool(self._on_key_down(event.vk))
             else:
                 return bool(self._on_key_up(event.vk))
-
-    def char_for_key(self, vk: int, mod: int = 0) -> str | None:
-        """The character a key produces on the active keyboard layout, or
-        None. See `InputHook.char_for_key`.
-
-        lazydocs: ignore
-        """
-        try:
-            return self._hook.char_for_key(vk, mod)
-        except Exception:
-            return None
-
-    def cursor_pos(self) -> tuple[int, int] | None:
-        """The pointer position in portable top-left screen pixels - the same
-        space `WindowHandle.frame_px()` and `screen_frames()` report, so the
-        three compare directly. None where the platform does not offer it.
-
-        lazydocs: ignore
-        """
-        try:
-            return self._hook.cursor_pos()
-        except (NotImplementedError, Exception):
-            return None
 
     def _escape_vk(self) -> int:
         """Esc's vk for the active layout, resolved once and remembered."""
@@ -1416,192 +1323,6 @@ class Keymap:
             return self._focus
 
     # ------------------------------------------------------------------
-    # Window access (config-facing; see keyhac.platform.base.Window)
-
-    def get_active_window(self):
-        """Get the frontmost window.
-
-        Returns:
-            A Window, or None when there is none (or the platform has no
-            window support).
-
-        Note:
-            Safe from any thread. Keyhac's own windows do not exist here:
-            with one of them in front, this answers None.
-        """
-        if self.window_provider is None:
-            return None
-        return self.window_provider.get_active_window()
-
-    def list_windows(self) -> list:
-        """List the visible top-level windows.
-
-        Returns:
-            Window objects, front-most first where the OS says so.
-
-        Note:
-            Safe from any thread. Keyhac's own windows are not listed.
-        """
-        if self.window_provider is None:
-            return []
-        return self.window_provider.list_windows()
-
-    def find_window(self, app: str = None, title: str = None,
-                    class_name: str = None):
-        """Find the first visible window matching the given patterns.
-
-        Matching is exactly define_keytable's: case-insensitive, fnmatch
-        wildcards, "|" alternation, ".exe" optional, and all the conditions
-        given must match.
-
-        Args:
-            app: Application name pattern.
-            title: Window title pattern.
-            class_name: Win32 window class name pattern (Windows only).
-
-        Returns:
-            A Window, or None when nothing matches.
-
-        Note:
-            Safe from any thread. Keyhac's own windows never match.
-        """
-        if self.window_provider is None:
-            return None
-        return self.window_provider.find_window(
-            app=app, title=title, class_name=class_name)
-
-
-    def screen_frames(self) -> list:
-        """Get the frame of every screen.
-
-        Returns:
-            One (x, y, w, h) tuple per screen, primary first, in the shared
-            top-left-origin coordinate space.
-
-        Note:
-            Thread-safe - callable from a ThreadedAction.run().
-        """
-        if self.window_provider is None:
-            return []
-        return self.window_provider.screen_frames()
-
-    def screen_work_frames(self) -> list:
-        """Get the work area of every screen.
-
-        Returns:
-            screen_frames() minus the menu bar and Dock (macOS) or the taskbar
-            (Windows), in the same order.
-
-        Note:
-            Safe from any thread. The macOS implementation is an AppKit
-            query, so it is taken to the event-loop thread.
-        """
-        if self.window_provider is None:
-            return []
-        return self._on_loop(self.window_provider.screen_work_frames)
-
-    def window_frames(self) -> list:
-        """Get the frames of all normal on-screen windows.
-
-        Returns:
-            One (x, y, w, h) tuple per window, in the same coordinate space as
-            screen_frames().
-
-        Note:
-            Thread-safe, and cheaper than list_windows(): no window is
-            asked anything.
-        """
-        if self.window_provider is None:
-            return []
-        return self.window_provider.window_frames()
-
-    # ------------------------------------------------------------------
-    # IME access (config-facing; see keyhac.platform.base.ImeProvider)
-
-    def get_ime_status(self) -> bool | None:
-        """Get whether the IME is on for whatever holds the input focus.
-
-        There is no window argument on purpose: macOS can only ever address
-        the current input source, so naming a window would mean two different
-        contracts on the two OSes.
-
-        Returns:
-            True when the IME is on, False when it is off, or None when the
-            state cannot be determined - no IME is installed or reachable, or
-            (Windows) a TSF-only IME does not answer the IMM32 query.
-
-        Note:
-            Safe from any thread; it is taken to the event-loop thread,
-            where macOS's input-source API has to run.  "Off" is the same
-            answer for two different
-            situations, on both OSes: an IME that is installed and closed,
-            and no IME in the picture at all - a plain keyboard layout on
-            Windows, a plain layout or an input method's Roman mode on macOS.
-        """
-        if self.ime_provider is None:
-            return None
-        return self._on_loop(self.ime_provider.get_status)
-
-    def set_ime_status(self, on: bool) -> bool:
-        """Turn the IME on or off for whatever holds the input focus.
-
-        Args:
-            on: True to turn the IME on, False to turn it off.
-
-        Returns:
-            Whether the requested state was actually reached - the result is
-            read back rather than assumed, so False means the IME declined or
-            there was none to ask.
-
-        Note:
-            Safe from any thread, like get_ime_status().  It takes effect
-            **at once** - unlike key
-            output, which `InputContext` only queues for the application.
-            Wrapping a `send_key` batch in "off ... back on" therefore does
-            not work: the restore lands before the keys do and they are
-            composed anyway.  Use `InputContext.send_text` for literal text,
-            which the IME does not intercept.
-
-            The two OSes differ in how far "on" reaches:
-            macOS selects a Japanese input source even from a US layout,
-            while Windows only opens an IME that the focused window is
-            already typing under - asking for "on" while a plain layout like
-            en-US is active returns False rather than switching the input
-            language, which is the user's own Win+Space to give.
-
-            Whether a change also affects other applications is the user's
-            OS setting ("Let me use a different input method for each app
-            window" on Windows, "Automatically switch to a document's input
-            source" on macOS), not something Keyhac decides.
-        """
-        if self.ime_provider is None:
-            return False
-        return self._on_loop(lambda: self.ime_provider.set_status(on))
-
-    @staticmethod
-    def _on_loop(func):
-        """Run `func` on the event-loop thread, from wherever it is called.
-
-        For the few platform calls that cannot run anywhere else - the macOS
-        work area (NSScreen) and input source (TIS). Everything else in the
-        API runs on its caller's thread (issue #173), so with these an
-        action never has to know which thread it is on. The clipboard does
-        the same through `main_thread_only`.
-        """
-        from keyhac.core.wait import evaluate_on_main_thread
-        return evaluate_on_main_thread(func)
-
-    def app_control_running_apps(self):
-        """[(app_name, pid)] via the platform (empty when unavailable).
-
-        lazydocs: ignore
-        """
-        if self.platform == "mac":
-            from keyhac.platform.mac.uielement import UIElement
-            return UIElement.get_running_applications()
-        return []
-
-    # ------------------------------------------------------------------
     # The MCP endpoint
     #
     # There is no registry of named actions here any more. A model reaches an
@@ -1736,21 +1457,6 @@ class Keymap:
         """
         return os.path.join(
             os.path.dirname(self._config_path or ""), "extensions")
-
-    @property
-    def ui(self):
-        """The action-facing UI API - see doc/action-api.md.
-
-        Reading and driving another application's elements: finding windows,
-        searching trees, waiting for the screen to change, filling fields.
-        Deliberately a separate namespace from the configuration API, and
-        deliberately method-style, so `from keyhac import *` does not acquire a
-        dozen generic verbs that only mean something inside an action.
-        """
-        if getattr(self, "_ui", None) is None:
-            from keyhac.core.ui import UI
-            self._ui = UI(self)
-        return self._ui
 
     @property
     def clipboard_history(self):
