@@ -1446,6 +1446,20 @@ _ACTIONABLE_ROLES = frozenset({
     "TreeItem",
 })
 
+#: Roles that are content in most applications and a control in some: a row of
+#: a native table is selected and says nothing about a press, while a PuiKit
+#: window (XeFM) tells its files and menu items as these, each with a press.
+#: So one is offered when the element itself says it can be pressed.
+_PRESSABLE_ROLES = frozenset({"AXRow", "AXMenuItem"})
+
+
+def _offers_press(element) -> bool:
+    try:
+        return "AXPress" in (element.get_action_names() or ())
+    except Exception:
+        return False
+
+
 #: Node budget for one walk.  A generous bound rather than a tight one: the
 #: rows stream, so a long walk costs patience rather than a frozen window,
 #: and stopping early is the thing that silently hides a control.
@@ -1635,7 +1649,8 @@ def _walk_controls(root):
             role = element.role()
         except Exception:
             return
-        if role in _ACTIONABLE_ROLES:
+        if role in _ACTIONABLE_ROLES or (
+                role in _PRESSABLE_ROLES and _offers_press(element)):
             try:
                 described = element.describe()
             except Exception:

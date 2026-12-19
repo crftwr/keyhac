@@ -1505,6 +1505,22 @@ class TestWindowControlsSource:
         ])
         assert [c.display for c in self._rows(root)] == ["Inside"]
 
+    def test_a_row_is_offered_where_it_can_be_pressed(self):
+        """XeFM's files are rows with a press. A native table's rows have
+        none, and listing them would bury the controls under content."""
+        def pressable(role, name):
+            control = _FakeControl(role, name)
+            control.get_action_names = lambda: ["AXPress"]
+            return control
+
+        native = _FakeControl("AXRow", "Mail from Ann")
+        native.get_action_names = lambda: ["AXShowMenu"]
+        root = _FakeControl("AXWindow", kids=[
+            native, _FakeControl("AXRow", "says nothing"),
+            _FakeControl("AXList", "/tmp", kids=[pressable("AXRow", "notes.txt")]),
+            pressable("AXMenuItem", "Copy")])
+        assert [c.display for c in self._rows(root)] == ["notes.txt", "Copy"]
+
     def test_an_unnamed_control_is_not_offered(self):
         """There is no text to filter on, so the row would be one nobody can
         reach."""
