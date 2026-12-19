@@ -148,6 +148,7 @@ def preserve_clipboard():
         saved = None
         snapshot = None
         concealed = False
+        empty = False
         if clipboard is not None:
             try:
                 # getattr: a provider from before is_concealed() and snapshots
@@ -162,20 +163,25 @@ def preserve_clipboard():
                     if snapshot is not None and not snapshot.items:
                         snapshot = None   # text only: the text path is enough
                 saved = clipboard.get_text()
+                empty = saved is None and snapshot is None
             except Exception:
                 logger.debug("could not read the clipboard to save it",
                              exc_info=True)
         try:
             yield
         finally:
-            if clipboard is not None and (saved is not None or snapshot is not None):
+            if clipboard is not None and (
+                    saved is not None or snapshot is not None or empty):
                 try:
                     if snapshot is not None:
                         clipboard.set_snapshot(snapshot)
                     elif concealed:
                         clipboard.set_text(saved, concealed=True)
                     else:
-                        clipboard.set_text(saved)
+                        # Nothing to put back still means taking ours away:
+                        # the text of one field must not be what the next
+                        # Cmd-V anywhere pastes.
+                        clipboard.set_text(saved or "")
                 except Exception:
                     logger.debug("could not restore the clipboard",
                                  exc_info=True)
@@ -353,6 +359,10 @@ def set_text(target, text: str, methods: Iterable[str] = DEFAULT_METHODS,
         FillFailed: No mechanism produced the text.
     """
     element = _element(target)
+    # Reading back the text then proves nothing about this write: it was
+    # there before. (A rich editor whose value was set through accessibility
+    # shows the text, though its page heard nothing.)
+    there_already = verify and _matches(element, text)
     if not focus(target):
         raise FillFailed(
             f"could not focus the field, after {FOCUS_TIMEOUT:g}s of asking; a "
@@ -380,7 +390,7 @@ def set_text(target, text: str, methods: Iterable[str] = DEFAULT_METHODS,
                 # read of the pasteboard, and the race is not close: the field
                 # came back holding whatever had been on the clipboard before,
                 # which is a wrong value that looks like a successful paste.
-                if _paste(text, clear, confirm, settle=not verify):
+                if _paste(text, clear, confirm, settle=not verify or there_already):
                     return method
                 reasons.append(f"paste: wrote nothing readable "
                                f"(field reads {read_value(target)!r})")
@@ -438,6 +448,8 @@ def _paste(text: str, clear: bool, confirm, settle: bool = False) -> bool:
     `settle` is that signal's absence: with verify=False there is no read-back
     to wait on, so the hold becomes a fixed PASTE_SETTLE rather than nothing at
     all.  It is a weaker guarantee than confirm() and the caller is told so.
+    The same goes for a field that read as `text` before the paste: confirm()
+    answers at once, and restoring then had Chrome paste the old clipboard.
     """
     runtime = Runtime.get_instance()
     clipboard = runtime.clipboard if runtime else None
@@ -451,8 +463,8 @@ def _paste(text: str, clear: bool, confirm, settle: bool = False) -> bool:
             ctx.send_key("Cmd-V" if runtime.platform == "mac" else "Ctrl-V")
         if settle:
             logger.warning(
-                f"pasting without verification: holding the clipboard "
-                f"{PASTE_SETTLE}s and hoping, since nothing can confirm the "
+                f"pasting with nothing to confirm it: holding the clipboard "
+                f"{PASTE_SETTLE}s and hoping, since nothing can tell that the "
                 f"target read it. Prefer methods=(\"keys\",) for a field whose "
                 f"value cannot be read back.")
             time.sleep(PASTE_SETTLE)

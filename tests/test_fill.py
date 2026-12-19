@@ -123,6 +123,14 @@ def test_preserve_clipboard_restores(wired):
     assert clipboard.get_text() == "what the user had copied"
 
 
+def test_an_empty_clipboard_does_not_keep_what_was_pasted(wired):
+    _keymap, clipboard = wired
+    clipboard.text = None
+    with preserve_clipboard():
+        clipboard.set_text("scratch")
+    assert not clipboard.get_text()
+
+
 def test_preserve_clipboard_restores_after_an_exception(wired):
     _keymap, clipboard = wired
     with pytest.raises(ValueError):
@@ -355,6 +363,24 @@ def test_unverified_paste_holds_the_clipboard_before_restoring(wired, monkeypatc
     assert events == [("clipboard", "REC-001"),
                       ("sleep", fill.PASTE_SETTLE),
                       ("clipboard", "what the user had copied")]
+
+
+def test_a_field_that_already_reads_as_the_text_holds_the_clipboard(wired, monkeypatch):
+    """Reading back the text proves nothing when it was there before.
+
+    Seen live in Chrome: a contenteditable whose value had been set through
+    accessibility read as the text, so the clipboard went back at once, and
+    the paste that arrived a moment later was of the old clipboard.
+    """
+    _keymap, clipboard = wired
+    field = FakeField(value="REC-001")
+    held = []
+    monkeypatch.setattr(fill.time, "sleep", lambda seconds: held.append(
+        (seconds, clipboard.get_text())))
+
+    assert set_text(field, "REC-001", methods=("paste",)) == "paste"
+    assert (fill.PASTE_SETTLE, "REC-001") in held
+    assert clipboard.get_text() == "what the user had copied"
 
 
 def test_verified_paste_does_not_pay_the_settle(wired, monkeypatch):
