@@ -110,7 +110,8 @@ if sys.platform == "win32":
     SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN = 76, 77
     SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN = 78, 79
 
-    # dwExtraInfo signatures to classify our own injected events
+    # dwExtraInfo signatures to classify our own injected events. One series
+    # with the macOS tags (platform/mac/hook.py), which have 0x03 and 0x04.
     EXTRA_INFO_OWN = 0x4B484301    # "KHC" 0x01
     EXTRA_INFO_REPLAY = 0x4B484302  # "KHC" 0x02
     EXTRA_INFO_AS_IS = 0x4B484303   # "KHC" 0x03: InputHook.as_is, whoever sent it

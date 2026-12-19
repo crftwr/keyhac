@@ -83,10 +83,13 @@ VK_CAPITAL = 0x39
 # kCGEventSourceUserData value marking a deferred real event we re-posted.
 # Hardware events carry 0; a foreign synthetic event colliding with this
 # exact value would merely skip one deferral, so no stronger scheme is needed.
-REPOST_TAG = 0x4B484143  # "KHAC"
+# Numbered with the Windows signatures (platform/win/hook.py), where nothing
+# is re-posted and 0x04 is therefore not used.
+REPOST_TAG = 0x4B484304  # "KHC" 0x04
 
-# The same field, marking InputHook.as_is output, whoever sent it.
-AS_IS_TAG = 0x4B484153  # "KHAS"
+# The same field, marking InputHook.as_is output, whoever sent it. The same
+# value as on Windows (EXTRA_INFO_AS_IS), so a program needs to know only one.
+AS_IS_TAG = 0x4B484303  # "KHC" 0x03
 
 # modifier key code -> its device flag
 _KEYCODE_FLAGS = {
