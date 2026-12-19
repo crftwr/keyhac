@@ -121,6 +121,17 @@ def test_translated_events_skip_the_handler(h):
     assert h.keys == []
 
 
+def test_another_programs_as_is_output_passes_untouched(h):
+    """Even among our own output, where a real event would be deferred."""
+    from desktop_io.platform.mac.hook import AS_IS_TAG
+    h.hook.send([(0x04, True)])
+    h.consume = lambda event: True
+    event = h.real(0x09, True)
+    event.user_data, event.flags = AS_IS_TAG, h.Q.kCGEventFlagMaskCommand
+    assert h.deliver(event) is event
+    assert h.keys == [] and event.flags == h.Q.kCGEventFlagMaskCommand
+
+
 def test_replay_events_reenter_the_handler(h):
     h.hook.send([(0x04, True)], replay=True)
     assert [e.source_id for e in h.posted] == [REPLAY_ID]

@@ -110,9 +110,11 @@ if sys.platform == "win32":
     SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN = 76, 77
     SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN = 78, 79
 
-    # dwExtraInfo signatures to classify our own injected events
+    # dwExtraInfo signatures to classify our own injected events. One series
+    # with the macOS tags (platform/mac/hook.py), which have 0x03 and 0x04.
     EXTRA_INFO_OWN = 0x4B484301    # "KHC" 0x01
     EXTRA_INFO_REPLAY = 0x4B484302  # "KHC" 0x02
+    EXTRA_INFO_AS_IS = 0x4B484303   # "KHC" 0x03: InputHook.as_is, whoever sent it
 
     # Keys that need KEYEVENTF_EXTENDEDKEY when injected
     EXTENDED_VKS = frozenset([
@@ -405,6 +407,10 @@ class WinInputHook(InputHook):
     def installed(self) -> bool:
         return self._hook_handle is not None
 
+    @property
+    def _own_tag(self) -> int:
+        return EXTRA_INFO_AS_IS if self.as_is else EXTRA_INFO_OWN
+
     # ------------------------------------------------------------------
 
     def _hook_proc(self, n_code, w_param, l_param):
@@ -417,8 +423,9 @@ class WinInputHook(InputHook):
         down = w_param in (WM_KEYDOWN, WM_SYSKEYDOWN)
 
         extra = int(kbd.dwExtraInfo)
-        if extra == EXTRA_INFO_OWN:
-            # Our own translated output - never re-processed
+        if extra in (self._own_tag, EXTRA_INFO_AS_IS):
+            # Our own translated output, or another program's that is not to
+            # be translated - never re-processed
             return user32.CallNextHookEx(None, n_code, w_param, l_param)
         kind = "replay" if extra == EXTRA_INFO_REPLAY else "real"
 
@@ -458,7 +465,8 @@ class WinInputHook(InputHook):
         if n_code >= 0 and w_param in MOUSE_CANCEL_MSGS:
             mouse = ctypes.cast(
                 l_param, ctypes.POINTER(KBDLLMOUSESTRUCT)).contents
-            if int(mouse.dwExtraInfo) not in (EXTRA_INFO_OWN, EXTRA_INFO_REPLAY):
+            if int(mouse.dwExtraInfo) not in (
+                    self._own_tag, EXTRA_INFO_REPLAY, EXTRA_INFO_AS_IS):
                 try:
                     if self._on_mouse is not None:
                         self._on_mouse(
@@ -472,7 +480,7 @@ class WinInputHook(InputHook):
     def send(self, events: Sequence[tuple[int, bool]], replay: bool = False) -> None:
         if not events:
             return
-        extra = EXTRA_INFO_REPLAY if replay else EXTRA_INFO_OWN
+        extra = EXTRA_INFO_REPLAY if replay else self._own_tag
         inputs = (INPUT * len(events))()
         for i, (vk, down) in enumerate(events):
             flags = 0 if down else KEYEVENTF_KEYUP
@@ -775,7 +783,7 @@ class WinInputHook(InputHook):
         coordinates too)."""
         if not events:
             return
-        extra = EXTRA_INFO_REPLAY if replay else EXTRA_INFO_OWN
+        extra = EXTRA_INFO_REPLAY if replay else self._own_tag
         cur_x = cur_y = None
         inputs = (INPUT * len(events))()
         for i, event in enumerate(events):
@@ -834,7 +842,7 @@ class WinInputHook(InputHook):
                              (1, WinInputHook.KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)):
                 inputs[i * 2 + j].type = INPUT_KEYBOARD
                 inputs[i * 2 + j].union.ki = KEYBDINPUT(
-                    0, code, flags, 0, EXTRA_INFO_OWN)
+                    0, code, flags, 0, self._own_tag)
         sent = user32.SendInput(n * 2, inputs, ctypes.sizeof(INPUT))
         if sent != n * 2:
             logger.error(f"send_text sent {sent}/{n * 2} events")

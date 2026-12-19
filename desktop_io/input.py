@@ -68,7 +68,7 @@ class InputContext:
 
         # Need to read the modifier state after taking the lock
         self._real_modifier = self._keymap._modifier
-        self._virtual_modifier = self._keymap._modifier
+        self._virtual_modifier = self._real_modifier
         self._vk_mod_map = self._keymap._vk_mod_map
         return self
 

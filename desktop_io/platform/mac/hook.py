@@ -83,7 +83,13 @@ VK_CAPITAL = 0x39
 # kCGEventSourceUserData value marking a deferred real event we re-posted.
 # Hardware events carry 0; a foreign synthetic event colliding with this
 # exact value would merely skip one deferral, so no stronger scheme is needed.
-REPOST_TAG = 0x4B484143  # "KHAC"
+# Numbered with the Windows signatures (platform/win/hook.py), where nothing
+# is re-posted and 0x04 is therefore not used.
+REPOST_TAG = 0x4B484304  # "KHC" 0x04
+
+# The same field, marking InputHook.as_is output, whoever sent it. The same
+# value as on Windows (EXTRA_INFO_AS_IS), so a program needs to know only one.
+AS_IS_TAG = 0x4B484303  # "KHC" 0x03
 
 # modifier key code -> its device flag
 _KEYCODE_FLAGS = {
@@ -252,6 +258,9 @@ class MacInputHook(InputHook):
 
         self._source_translated = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStatePrivate)
         self._source_replay = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStatePrivate)
+        if self.as_is:
+            # Every event made from the source carries it.
+            Quartz.CGEventSourceSetUserData(self._source_translated, AS_IS_TAG)
         self._source_translated_id = Quartz.CGEventSourceGetSourceStateID(self._source_translated)
         self._source_replay_id = Quartz.CGEventSourceGetSourceStateID(self._source_replay)
 
@@ -313,6 +322,11 @@ class MacInputHook(InputHook):
             kind = "translated"
         elif source_id == self._source_replay_id:
             kind = "replay"
+        elif Quartz.CGEventGetIntegerValueField(
+                event, Quartz.kCGEventSourceUserData) == AS_IS_TAG:
+            # Another program's output, not to be translated. It carries the
+            # modifiers it means, so the flags stay as they are too.
+            return event
         else:
             kind = "real"
 
