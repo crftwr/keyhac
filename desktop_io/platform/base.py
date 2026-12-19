@@ -109,6 +109,12 @@ class Focus:
 class InputHook(ABC):
     """Low-level keyboard hook + key event injection."""
 
+    #: What this hook sends is to reach the application as it is. Keyhac takes
+    #: another program's keys for the person's and applies its bindings to
+    #: them; a program that sends the keys an application knows (Ctrl-V to
+    #: paste) sets this, and every hook of this package lets them pass.
+    as_is = False
+
     @abstractmethod
     def install(self,
                 on_key: Callable[[KeyEvent], bool],

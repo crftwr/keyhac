@@ -85,6 +85,9 @@ VK_CAPITAL = 0x39
 # exact value would merely skip one deferral, so no stronger scheme is needed.
 REPOST_TAG = 0x4B484143  # "KHAC"
 
+# The same field, marking InputHook.as_is output, whoever sent it.
+AS_IS_TAG = 0x4B484153  # "KHAS"
+
 # modifier key code -> its device flag
 _KEYCODE_FLAGS = {
     0x3B: NX_DEVICELCTLKEYMASK,    # Left Control
@@ -252,6 +255,9 @@ class MacInputHook(InputHook):
 
         self._source_translated = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStatePrivate)
         self._source_replay = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStatePrivate)
+        if self.as_is:
+            # Every event made from the source carries it.
+            Quartz.CGEventSourceSetUserData(self._source_translated, AS_IS_TAG)
         self._source_translated_id = Quartz.CGEventSourceGetSourceStateID(self._source_translated)
         self._source_replay_id = Quartz.CGEventSourceGetSourceStateID(self._source_replay)
 
@@ -313,6 +319,11 @@ class MacInputHook(InputHook):
             kind = "translated"
         elif source_id == self._source_replay_id:
             kind = "replay"
+        elif Quartz.CGEventGetIntegerValueField(
+                event, Quartz.kCGEventSourceUserData) == AS_IS_TAG:
+            # Another program's output, not to be translated. It carries the
+            # modifiers it means, so the flags stay as they are too.
+            return event
         else:
             kind = "real"
 
