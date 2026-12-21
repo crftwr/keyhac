@@ -155,8 +155,12 @@ class _Patient(UIElement):
 class MacWindow(Window):
     """An AXWindow element plus the application it belongs to."""
 
-    def __init__(self, element: UIElement, app_name: str = None, pid: int = None):
+    def __init__(self, element: UIElement, app_name: str = None, pid: int = None,
+                 owner_pid: int = None):
         self._element = element
+        #: The application that is brought forward for it, where that is not
+        #: its own process: Steam's for Steam Helper's window.
+        self._owner_pid = owner_pid
         # What the window operations read through: the same element, with a
         # timeout answering None (see _Patient).
         self._ops = _Patient(element._ref)
@@ -394,16 +398,76 @@ class MacWindow(Window):
         if self.is_minimized():
             self.restore()
         self._ops.perform_action("AXRaise")
-        app_element = AS.AXUIElementCreateApplication(self._pid)
+        # A process without a Dock icon accepts AXFrontmost and stays behind:
+        # measured with Steam Helper, the write answered 0 and Code was still
+        # in front. Steam's own process brings Steam Helper's window forward.
+        pid = self._owner_pid or self._pid
+        app_element = AS.AXUIElementCreateApplication(pid)
         AS.AXUIElementSetMessagingTimeout(app_element, AX_MESSAGING_TIMEOUT)
         if AS.AXUIElementSetAttributeValue(app_element, "AXFrontmost", True) == 0:
             return True
         # Fall back to the cooperative request (e.g. AXFrontmost refused).
-        app = NSRunningApplication.runningApplicationWithProcessIdentifier_(self._pid)
+        app = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid)
         if app is None:
             return False
         # 1 << 1 == NSApplicationActivateIgnoringOtherApps
         return bool(app.activateWithOptions_(1 << 1))
+
+
+_REGULAR, _ACCESSORY = 0, 1   # NSApplicationActivationPolicy
+
+
+def listed_applications(apps, onscreen_pids) -> list[tuple[int, str, int | None]]:
+    """(pid, application name, owner pid) of the processes whose windows are
+    listed. The owner is the application brought forward for the window,
+    where that is not its own process.
+
+    Every regular application, and an accessory process (no Dock icon) only
+    while it has a window on the screen. Most accessory processes are menu
+    bar items with no window, and asking each over AX costs a round trip; but
+    some draw an application's main window. Steam's is Steam Helper's, inside
+    Steam's own bundle: listing regular applications only left Steam with a
+    1 x 1 window off the screen, which nothing can read or capture.
+
+    Such a window takes the name of the application whose bundle holds the
+    process ("Steam", not "Steam Helper"): that is the application the person
+    sees, and its name is the one a configuration or a request goes by. That
+    application is also what `activate()` brings forward: the helper itself
+    cannot be.
+
+    Args:
+        apps: NSRunningApplication-like objects.
+        onscreen_pids: () -> set of pids with a window on the screen; called
+            only when an accessory process is running.
+
+    lazydocs: ignore
+    """
+    regular, accessory = [], []
+    for app in apps:
+        policy = app.activationPolicy()
+        if policy == _REGULAR:
+            regular.append(app)
+        elif policy == _ACCESSORY:
+            accessory.append(app)
+    listed = [(int(app.processIdentifier()), str(app.localizedName()), None)
+              for app in regular]
+    shown = onscreen_pids() if accessory else set()
+    bundles = [(path.rstrip("/") + "/", app) for path, app in (
+        (_bundle_path(app), app) for app in regular) if path]
+    for app in accessory:
+        pid = int(app.processIdentifier())
+        if pid not in shown:
+            continue
+        path = _bundle_path(app) or ""
+        owner = next((other for bundle, other in bundles if path.startswith(bundle)), None)
+        listed.append((pid, str((owner or app).localizedName()),
+                       int(owner.processIdentifier()) if owner is not None else None))
+    return listed
+
+
+def _bundle_path(app) -> str | None:
+    url = app.bundleURL()
+    return str(url.path()) if url is not None and url.path() else None
 
 
 class MacWindowProvider(WindowProvider):
@@ -441,6 +505,10 @@ class MacWindowProvider(WindowProvider):
     def list_windows(self) -> list[MacWindow]:
         """Windows of every running app that has any, grouped by application.
 
+        Also those of a process without a Dock icon that has a window on the
+        screen, under the name of the application it belongs to: Steam's
+        window is Steam Helper's (see `listed_applications`).
+
         Within one application the order is the z-order, front-most first:
         activating a window moves it to the head of its group.  Across
         applications there is no such guarantee - NSWorkspace does not
@@ -452,12 +520,9 @@ class MacWindowProvider(WindowProvider):
         and does answer both.
         """
         windows = []
-        for app in NSWorkspace.sharedWorkspace().runningApplications():
-            # Skip background-only processes: they own no windows and each one
-            # costs an AX round trip to discover that.
-            if app.activationPolicy() != 0:  # NSApplicationActivationPolicyRegular
-                continue
-            pid = int(app.processIdentifier())
+        for pid, app_name, owner_pid in listed_applications(
+                NSWorkspace.sharedWorkspace().runningApplications(),
+                UIElement.get_onscreen_window_pids):
             if pid == os.getpid():
                 # Our own windows do not exist here (issue #173) - skipped
                 # before anything is asked, since asking would be AX into
@@ -466,10 +531,9 @@ class MacWindowProvider(WindowProvider):
             app_element = AS.AXUIElementCreateApplication(pid)
             AS.AXUIElementSetMessagingTimeout(app_element, AX_MESSAGING_TIMEOUT)
             elements = _Patient(app_element).get_attribute_value("AXWindows") or []
-            app_name = str(app.localizedName())
             for element in elements:
                 if isinstance(element, UIElement):
-                    windows.append(MacWindow(element, app_name, pid))
+                    windows.append(MacWindow(element, app_name, pid, owner_pid))
         return windows
 
     # -- geometry (thread-safe: CoreGraphics, never AppKit/AX) ---------------
