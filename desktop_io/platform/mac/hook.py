@@ -41,7 +41,7 @@ from typing import Callable, Sequence
 
 import Quartz
 
-from desktop_io.platform.base import InputHook, KeyEvent
+from desktop_io.platform.base import InputHook, InputReclaimed, KeyEvent
 from desktop_io.const import (
     MODKEY_ALT, MODKEY_ALT_L, MODKEY_ALT_R,
     MODKEY_CMD, MODKEY_CMD_L, MODKEY_CMD_R,
@@ -117,6 +117,16 @@ _MOUSE_CANCEL_TYPES = frozenset({
     Quartz.kCGEventScrollWheel,
 })
 
+_MOUSE_BUTTONS = ("left", "right", "middle")
+
+# The up of each button-down: tapped too, only so that the up of a click
+# hold_input dropped is dropped with it.
+_MOUSE_UP_OF = {
+    Quartz.kCGEventLeftMouseDown: Quartz.kCGEventLeftMouseUp,
+    Quartz.kCGEventRightMouseDown: Quartz.kCGEventRightMouseUp,
+    Quartz.kCGEventOtherMouseDown: Quartz.kCGEventOtherMouseUp,
+}
+
 # send_mouse button vocabulary -> (event type, CGMouseButton)
 _MOUSE_BUTTON_EVENTS = {
     ("left", True): (Quartz.kCGEventLeftMouseDown, Quartz.kCGMouseButtonLeft),
@@ -157,6 +167,9 @@ class MacInputHook(InputHook):
     TIMER_INTERVAL = 0.0333
     SANITY_CHECK_INTERVAL = 1.0
     FLUSH_REAL_KEY_EVENTS_TIMEOUT = 0.2
+    # How long after the person asked for the keyboard back (a key or a
+    # click while hold_input holds) their keys are kept at most.
+    HOLD_GRACE = 1.0
 
     # One wheel "notch" (the keyhac config unit, from keyhac-win where a
     # notch is WHEEL_DELTA) injected as CG scroll lines. 3 lines matches the
@@ -211,6 +224,16 @@ class MacInputHook(InputHook):
         # Virtual modifier state (device flag bits) for passthrough rewriting
         self._virtual_modifier = 0
 
+        # hold_input: whether the person's input is held, the callback for
+        # their first key or click meanwhile, whether that came (from then
+        # on what we are told to send is refused), the time left before the
+        # kept keys go out regardless, and the ups of the clicks dropped.
+        self._held = False
+        self._on_asked: Callable[[], None] | None = None
+        self._asked = False
+        self._hold_grace = 0.0
+        self._dropped_ups: set = set()
+
     # ------------------------------------------------------------------
 
     def install(self, on_key, on_restored, on_mouse=None) -> None:
@@ -236,6 +259,8 @@ class MacInputHook(InputHook):
             # it (see the mouse branch in _tap_callback).
             for cancel_type in _MOUSE_CANCEL_TYPES:
                 event_mask |= 1 << cancel_type
+            for up_type in _MOUSE_UP_OF.values():
+                event_mask |= 1 << up_type
 
         self._event_tap = Quartz.CGEventTapCreate(
             Quartz.kCGSessionEventTap,
@@ -301,6 +326,8 @@ class MacInputHook(InputHook):
         self._mouse_buttons_down = set()
         self._last_click = None
         self._mouse_down_at = {}
+        self._held, self._on_asked, self._asked = False, None, False
+        self._dropped_ups = set()
         logger.info("Keyboard hook uninstalled.")
 
     @property
@@ -346,6 +373,16 @@ class MacInputHook(InputHook):
                         else "button")
                 except Exception:
                     logger.error("Mouse handler raised; event passed through.")
+            if kind == "real" and self._held and event_type in _MOUSE_UP_OF:
+                # A click is dropped, not kept: see hold_input.
+                self._dropped_ups.add(_MOUSE_UP_OF[event_type])
+                self._ask()
+                return None
+            return event
+        if event_type in _MOUSE_UP_OF.values():
+            if kind == "real" and event_type in self._dropped_ups:
+                self._dropped_ups.discard(event_type)
+                return None
             return event
 
         key_code = Quartz.CGEventGetIntegerValueField(event, Quartz.kCGKeyboardEventKeycode)
@@ -360,9 +397,11 @@ class MacInputHook(InputHook):
                 event, Quartz.kCGEventSourceUserData) == REPOST_TAG)
             if is_repost:
                 self._num_pending_reposts = max(self._num_pending_reposts - 1, 0)
-            elif (self._num_pending_virtual > 0 or self._num_pending_reposts > 0
-                    or self._deferred_real_events):
+            elif (self._held or self._num_pending_virtual > 0
+                    or self._num_pending_reposts > 0 or self._deferred_real_events):
                 self._deferred_real_events.append(event)
+                if self._held:
+                    self._ask()
                 return None
 
         while True:  # single-pass block, breakable like Swift's labeled do
@@ -432,6 +471,8 @@ class MacInputHook(InputHook):
         if source is None:
             logger.error("Cannot send key events - hook is not installed.")
             return
+        if self._asked and any(down for _, down in events):
+            raise InputReclaimed("the person asked for the keyboard back")
         for vk, down in events:
             event = Quartz.CGEventCreateKeyboardEvent(source, vk, down)
             self._num_pending_virtual += 1
@@ -444,6 +485,8 @@ class MacInputHook(InputHook):
         if self._source_translated is None:
             logger.error("Cannot send text - hook is not installed.")
             return
+        if self._asked and s:
+            raise InputReclaimed("the person asked for the keyboard back")
         for i in range(0, len(s), 20):
             chunk = s[i:i + 20]
             for down in (True, False):
@@ -515,6 +558,9 @@ class MacInputHook(InputHook):
         if source is None:
             logger.error("Cannot send mouse events - hook is not installed.")
             return
+        if self._asked and any(event[0] not in _MOUSE_BUTTONS or event[1]
+                               for event in events):
+            raise InputReclaimed("the person asked for the keyboard back")
         pos = None  # running cursor position across the batch
         for event in events:
             kind = event[0]
@@ -616,6 +662,17 @@ class MacInputHook(InputHook):
             if self._event_tap is not None and not Quartz.CGEventTapIsEnabled(self._event_tap):
                 self._restore_hook()
 
+        # hold_input: the kept keys go out once released, and a moment after
+        # the person asked at the latest.
+        if self._held and self._asked:
+            self._hold_grace -= MacInputHook.TIMER_INTERVAL
+            if self._hold_grace <= 0.0:
+                logger.warning("Input was still held a moment after the person asked; let go.")
+                self._held = False
+        if (not self._held and self._deferred_real_events
+                and self._num_pending_virtual == 0 and self._num_pending_reposts == 0):
+            self._flush_real_key_events()
+
         # Watchdog for deferred real events
         if self._flush_countdown > 0.0:
             self._flush_countdown -= MacInputHook.TIMER_INTERVAL
@@ -635,10 +692,11 @@ class MacInputHook(InputHook):
     def _flush_real_key_events(self):
         """Re-post the deferred real events.  Called when everything in flight
         has drained, or by the watchdog when something never returned (which
-        is also why the counters are cleared unconditionally here)."""
+        is also why the counters are cleared unconditionally here).
+        While hold_input holds, they stay, and the timer sends them later."""
         self._num_pending_virtual = 0
         self._num_pending_reposts = 0
-        if self._deferred_real_events:
+        if self._deferred_real_events and not self._held:
             deferred = self._deferred_real_events
             self._deferred_real_events = []
             for event in deferred:
@@ -648,6 +706,35 @@ class MacInputHook(InputHook):
                 Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
             # The watchdog now also guards the re-posts themselves.
             self._flush_countdown = MacInputHook.FLUSH_REAL_KEY_EVENTS_TIMEOUT
+
+    # ------------------------------------------------------------------
+
+    can_hold = True
+
+    def hold_input(self, on_asked: Callable[[], None]) -> None:
+        """See InputHook.hold_input. The keys are kept in the queue that
+        orders real keys behind injected ones, and go out as its re-posts."""
+        self._on_asked, self._asked = on_asked, False
+        self._hold_grace = MacInputHook.HOLD_GRACE
+        self._held = True
+
+    def release_input(self) -> None:
+        """See InputHook.release_input. The timer sends the kept keys, on
+        the hook's thread, which is the one that adds to them."""
+        self._held = False
+        self._asked = False
+        self._on_asked = None
+
+    def _ask(self) -> None:
+        if self._asked:
+            return
+        self._asked = True
+        self._hold_grace = MacInputHook.HOLD_GRACE
+        if self._on_asked is not None:
+            try:
+                self._on_asked()
+            except Exception:
+                logger.error("The hold's handler raised.")
 
     # ------------------------------------------------------------------
 

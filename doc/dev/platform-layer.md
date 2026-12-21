@@ -60,7 +60,12 @@ summary of the surface:
   produces on the *active* layout, asked of the OS rather than tabled
   (`NSEvent.eventWithCGEvent_(...).characters` / `ToUnicodeEx`), for the one
   caller that has to reconstruct typed text from hook events: the candidate
-  window's filter field; `check_health()` (periodic-timer driven recovery).
+  window's filter field; `check_health()` (periodic-timer driven recovery);
+  `hold_input(on_asked)` / `release_input()` where `can_hold` (macOS) — the
+  person's keys kept and their clicks dropped while a program acts in front of
+  them, the first of either calling `on_asked`, after which what the program
+  sends raises `InputReclaimed` (Yorozu, which borrows the foreground; Keyhac
+  does not use it).
 - **`FocusProvider`** — `get_focus() -> Focus | None`.
 - **`EventLoop`** — `run` / `stop` / `call_later(delay_seconds, func)`; in UI mode
   the PuiKit backend fills this role, in `--no-ui` mode a per-OS minimal loop does.
@@ -211,7 +216,12 @@ a few AX calls need `objc.loadBundleFunctions`-style care).
   + scrollWheel types join the tap mask (motion deliberately not — Python
   would sit in the path of every pointer movement); mouse events are never
   consumed and never enter the key deferral queue, and own output is
-  recognized by event source, mirroring the WH_MOUSE_LL rules.
+  recognized by event source, mirroring the WH_MOUSE_LL rules. The one
+  exception is `hold_input`: while it holds, a physical button-down is
+  dropped, and so is its up, which is why the up types are tapped too. The
+  kept keys sit in the deferral queue, which does not flush while held, and
+  go out as its re-posts from the timer once released, or `HOLD_GRACE` (1 s)
+  after the person asked at the latest.
 
 - **IME**: Text Input Sources (Carbon TIS), which PyObjC does not wrap — reached
   by ctypes against `Carbon.framework`, as `keyboard_layout()` already does.
