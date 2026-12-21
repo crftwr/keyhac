@@ -123,10 +123,17 @@ class Runtime:
         """The character a key produces on the active keyboard layout, or
         None. See `InputHook.char_for_key`.
 
+        Safe from any thread. On macOS the answer comes from `NSEvent.characters`,
+        which reads the current input source (TIS); off the main thread, after
+        the input source has changed, macOS 27 stops the whole process
+        (`dispatch_assert_queue` in `TISCopyCurrentKeyboardLayoutInputSource`,
+        Yorozu, 2026-12-21). So it is taken to the event-loop thread, as
+        `get_ime_status` is. A loop that does not answer in time reads None.
+
         lazydocs: ignore
         """
         try:
-            return self._hook.char_for_key(vk, mod)
+            return self._on_loop(lambda: self._hook.char_for_key(vk, mod))
         except Exception:
             return None
 
@@ -310,7 +317,8 @@ class Runtime:
         """Run `func` on the event-loop thread, from wherever it is called.
 
         For the few platform calls that cannot run anywhere else - the macOS
-        work area (NSScreen) and input source (TIS). Everything else in the
+        work area (NSScreen) and input source (TIS, also behind
+        `char_for_key`). Everything else in the
         API runs on its caller's thread (issue #173), so with these an
         action never has to know which thread it is on. The clipboard does
         the same through `main_thread_only`.

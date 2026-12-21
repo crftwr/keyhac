@@ -236,3 +236,25 @@ def test_the_wheel_goes_the_same_way(runtime, monkeypatch):
     assert act.scroll(object(), 2).how == "scrolled"
     sent = [event for event, _ in runtime._hook.sent_mouse]
     assert sent == [("to", 120, 210), ("to", 120, 210), ("wheel", 2), ("to", *origin)]
+
+
+def test_what_a_key_types_is_asked_on_the_loop_thread(runtime, monkeypatch):
+    """NSEvent.characters reads the input source, which macOS 27 allows only
+    on the main thread: from a worker, the whole process was stopped."""
+    asked_on = []
+
+    def char_for_key(vk, mod=0):
+        asked_on.append(threading.current_thread() is threading.main_thread())
+        return "a"
+    monkeypatch.setattr(runtime._hook, "char_for_key", char_for_key, raising=False)
+    queued = []
+    runtime._set_main_thread_dispatcher(queued.append)
+    answers = []
+    worker = threading.Thread(target=lambda: answers.append(runtime.char_for_key(0)))
+    worker.start()
+    while not queued and worker.is_alive():
+        pass
+    queued.pop()()
+    worker.join(5)
+    assert answers == ["a"] and asked_on == [True]
+    assert runtime.char_for_key(0) == "a" and asked_on[-1] is True, "inline on the loop"
