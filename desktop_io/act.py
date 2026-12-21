@@ -32,6 +32,15 @@ logger = log.getLogger("Act")
 #: window.
 _HIT_TEST_DEPTH = 10
 
+#: How long a pointer move is given to show in the pointer's position.  It
+#: arrives within a few milliseconds; a pointer still elsewhere by then is in
+#: somebody's hand.
+_ARRIVE = 0.1
+
+#: How near the pointer has to be to where it was sent, in pixels: positions
+#: are rounded on the way.
+_NEAR = 2
+
 
 class Acted:
     """What acting on an element did, and what stopped it doing more.
@@ -39,7 +48,8 @@ class Acted:
     `how` is "clicked", "pressed", "focused" or "" for nothing. `blocked` says
     why the click - the one attempt that cannot be inert - was not available:
     "covered" (something else is at the point, which is worth telling a person
-    about), "unknown" (this platform cannot say what is at a point),
+    about), "moved" (the pointer was being moved by hand, so nothing was
+    clicked), "unknown" (this platform cannot say what is at a point),
     "offscreen" (no usable rectangle), or "" when the click was simply taken.
     """
 
@@ -83,8 +93,15 @@ def click(element) -> Acted:
     and the popover on top, each of which would otherwise click whatever is
     there instead, which is worse than not clicking at all.
 
+    **The test is asked again with the pointer there, right before the
+    button.** A hover can open something over the control, and a hand on the
+    mouse moves the pointer while it travels: the button goes to the point that
+    was tested, sent as a place rather than a distance, and not at all while
+    the pointer is being moved ("moved").
+
     The pointer goes back where the user left it: parked on the control it
-    would raise a tooltip and change what their next click means.
+    would raise a tooltip and change what their next click means. Not when it
+    has been moved off the point meanwhile: then it is in their hand.
     """
     runtime = Runtime.get_instance()
     if runtime is None:
@@ -107,19 +124,57 @@ def click(element) -> Acted:
             return Acted("", "unknown")
         logger.debug(f"Not clicking {point}: something else is there.")
         return Acted("", "covered")
-    origin = runtime.cursor_pos()
-    if origin is None:
-        return Acted("", "unknown")
     try:
-        with runtime.get_input_context() as ctx:
-            ctx.send_mouse_move(point[0] - origin[0], point[1] - origin[1])
-            ctx.send_mouse_button("left")
-            ctx.send_mouse_move(origin[0] - point[0], origin[1] - point[1])
+        blocked = _with_pointer_at(runtime, element, point,
+                                   lambda ctx: ctx.send_mouse_button("left"))
     except Exception:
         logger.debug("The control could not be clicked.", exc_info=True)
         return Acted("", "unknown")
+    if blocked:
+        logger.debug(f"Not clicking {point}: {blocked}.")
+        return Acted("", blocked)
     logger.debug(f"Clicked the control at {point}.")
     return Acted("clicked")
+
+
+def _with_pointer_at(runtime, element, point, do) -> str:
+    """Bring the pointer to `point`, test again that `element` is what is
+    there, and only then `do(ctx)` there; put the pointer back. "" when done,
+    else why not: "moved", "covered" or "unknown"."""
+    origin = runtime.cursor_pos()
+    if origin is None:
+        return "unknown"
+    with runtime.get_input_context() as ctx:
+        ctx.send_mouse_move_to(*point)
+    if not _pointer_reaches(runtime, point):
+        return "moved"       # where it is, it is in somebody's hand: leave it
+    at = _is_at(element, point)
+    if at is True and not _near(runtime.cursor_pos(), point):
+        return "moved"
+    if at is True:
+        with runtime.get_input_context() as ctx:
+            ctx.send_mouse_move_to(*point)    # the very place tested
+            do(ctx)
+    if _near(runtime.cursor_pos(), point):
+        with runtime.get_input_context() as ctx:
+            ctx.send_mouse_move_to(*origin)
+    if at is not True:
+        return "covered" if at is False else "unknown"
+    return ""
+
+
+def _near(at, point) -> bool:
+    return (at is not None and abs(at[0] - point[0]) <= _NEAR
+            and abs(at[1] - point[1]) <= _NEAR)
+
+
+def _pointer_reaches(runtime, point) -> bool:
+    deadline = time.monotonic() + _ARRIVE
+    while not _near(runtime.cursor_pos(), point):
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.005)
+    return True
 
 
 #: What "bring this into view" is called.  macOS only: the UIA counterpart is
@@ -198,17 +253,14 @@ def scroll(element, notches: float) -> Acted:
     at = _is_at(element, point)
     if at is not True:
         return Acted("", "covered" if at is False else "unknown")
-    origin = runtime.cursor_pos()
-    if origin is None:
-        return Acted("", "unknown")
     try:
-        with runtime.get_input_context() as ctx:
-            ctx.send_mouse_move(point[0] - origin[0], point[1] - origin[1])
-            ctx.send_mouse_wheel(notches)
-            ctx.send_mouse_move(origin[0] - point[0], origin[1] - point[1])
+        blocked = _with_pointer_at(runtime, element, point,
+                                   lambda ctx: ctx.send_mouse_wheel(notches))
     except Exception:
         logger.debug("The view could not be scrolled.", exc_info=True)
         return Acted("", "unknown")
+    if blocked:
+        return Acted("", blocked)
     return Acted("scrolled")
 
 

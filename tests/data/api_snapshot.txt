@@ -153,6 +153,7 @@ stable	method	InputContext.send_key_by_vk	[["self", "pk", null], ["vk", "pk", nu
 stable	method	InputContext.send_mouse_button	[["self", "pk", null], ["button", "pk", "'left'"], ["down", "pk", "None"]]
 stable	method	InputContext.send_mouse_horizontal_wheel	[["self", "pk", null], ["notches", "pk", null]]
 stable	method	InputContext.send_mouse_move	[["self", "pk", null], ["dx", "pk", null], ["dy", "pk", null]]
+preview	method	InputContext.send_mouse_move_to	[["self", "pk", null], ["x", "pk", null], ["y", "pk", null]]
 stable	method	InputContext.send_mouse_wheel	[["self", "pk", null], ["notches", "pk", null]]
 stable	method	InputContext.send_text	[["self", "pk", null], ["s", "pk", null]]
 stable	class	InputText

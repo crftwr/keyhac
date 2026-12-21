@@ -22,6 +22,16 @@ class TestInputContextMouse:
         assert _mouse_events(e.hook) == [("move", 15, -9)]
         assert e.sent_names() == []  # no modifier fiddling around a move
 
+    def test_move_to_a_place(self, engine):
+        e = engine(lambda keymap: keymap.define_keytable(focus_path_pattern="*"))
+        e.down("LCtrl")
+        e.hook.clear()
+        with e.keymap.get_input_context() as ctx:
+            ctx.send_mouse_move_to(40.4, 7.6)
+        assert _mouse_events(e.hook) == [("to", 40, 8)]
+        assert e.sent_names() == []  # held modifiers stay, as for a move
+        assert e.hook.cursor_pos() == (40, 8)
+
     def test_click_releases_and_restores_modifiers(self, engine):
         e = engine(lambda keymap: keymap.define_keytable(focus_path_pattern="*"))
         e.down("LCtrl")

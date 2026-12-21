@@ -211,6 +211,9 @@ class InputHook(ABC):
           ("move", dx, dy)          relative cursor move in pixels; injected
                                     as an absolute position so pointer
                                     acceleration cannot distort the distance
+          ("to", x, y)              to that place on the screen, in the same
+                                    space as cursor_pos(): a hand on the
+                                    mouse meanwhile cannot add to it
           ("left"|"right"|"middle", down: bool)
           ("wheel", notches) / ("hwheel", notches)   positive = away / right
 

@@ -564,10 +564,13 @@ class MacInputHook(InputHook):
         pos = None  # running cursor position across the batch
         for event in events:
             kind = event[0]
-            if kind == "move":
+            if kind in ("move", "to"):
                 if pos is None:
                     pos = self.cursor_pos()
-                dx, dy = int(event[1]), int(event[2])
+                if kind == "move":
+                    dx, dy = int(event[1]), int(event[2])
+                else:
+                    dx, dy = int(event[1]) - pos[0], int(event[2]) - pos[1]
                 pos = (pos[0] + dx, pos[1] + dy)
                 event_type, button = self._motion_event_type()
                 cg = Quartz.CGEventCreateMouseEvent(source, event_type, pos, button)

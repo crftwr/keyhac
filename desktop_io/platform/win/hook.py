@@ -790,11 +790,14 @@ class WinInputHook(InputHook):
             kind = event[0]
             dx = dy = 0
             data = 0
-            if kind == "move":
-                if cur_x is None:
-                    cur_x, cur_y = self.cursor_pos()
-                cur_x += int(event[1])
-                cur_y += int(event[2])
+            if kind in ("move", "to"):
+                if kind == "to":
+                    cur_x, cur_y = int(event[1]), int(event[2])
+                else:
+                    if cur_x is None:
+                        cur_x, cur_y = self.cursor_pos()
+                    cur_x += int(event[1])
+                    cur_y += int(event[2])
                 vx = user32.GetSystemMetrics(SM_XVIRTUALSCREEN)
                 vy = user32.GetSystemMetrics(SM_YVIRTUALSCREEN)
                 vw = user32.GetSystemMetrics(SM_CXVIRTUALSCREEN)

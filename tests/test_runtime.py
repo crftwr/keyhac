@@ -140,7 +140,6 @@ def test_a_paste_puts_the_clipboard_back(runtime):
 def test_an_element_is_clicked(runtime, monkeypatch):
     monkeypatch.setattr(act, "_rect_of", lambda element: (10, 20, 30, 40))
     monkeypatch.setattr(act, "_is_at", lambda element, point: True)
-    monkeypatch.setattr(runtime, "cursor_pos", lambda: (0, 0))
     assert act.click(object()).how == "clicked"
 
 
@@ -181,3 +180,59 @@ def test_a_keymap_is_the_runtime_the_shared_layers_find(engine):
     fixture = engine(lambda keymap: None)
     assert Runtime.get_instance() is fixture.keymap
     assert Keymap.get_instance() is fixture.keymap
+
+
+# -- the pointer on its way to a click (yorozu discussion #28, items 5 and 8) --
+
+def _clicking(runtime, monkeypatch, at=lambda point: True):
+    monkeypatch.setattr(act, "_rect_of", lambda element: (100, 200, 40, 20))
+    monkeypatch.setattr(act, "_is_at", lambda element, point: at(point))
+    monkeypatch.setattr(act, "_ARRIVE", 0.02)
+    return [event for event, _ in runtime._hook.sent_mouse]
+
+
+def test_a_pointer_in_somebody_s_hand_is_not_clicked_and_left_there(runtime, monkeypatch):
+    _clicking(runtime, monkeypatch)
+    hand = (500, 500)
+    monkeypatch.setattr(runtime, "cursor_pos", lambda: hand)   # it never gets there
+    done = act.click(object())
+    assert (done.how, done.blocked) == ("", "moved")
+    sent = [event for event, _ in runtime._hook.sent_mouse]
+    assert ("left", True) not in sent
+    assert sent == [("to", 120, 210)], "and not pulled back from their hand"
+
+
+def test_what_a_hover_opens_over_the_control_stops_the_click(runtime, monkeypatch):
+    looks = []
+
+    def at(point):
+        looks.append(point)
+        return len(looks) == 1      # there before the move, covered after it
+
+    _clicking(runtime, monkeypatch, at)
+    origin = runtime.cursor_pos()
+    done = act.click(object())
+    assert (done.how, done.blocked) == ("", "covered")
+    sent = [event for event, _ in runtime._hook.sent_mouse]
+    assert ("left", True) not in sent
+    assert runtime.cursor_pos() == origin
+
+
+def test_a_pointer_moved_during_the_second_look_is_not_clicked(runtime, monkeypatch):
+    def at(point):
+        runtime._hook._cursor = (300, 300)      # the hand, while the screen is asked
+        return True
+
+    _clicking(runtime, monkeypatch, at)
+    done = act.click(object())
+    assert done.blocked == "moved"
+    assert ("left", True) not in [event for event, _ in runtime._hook.sent_mouse]
+    assert runtime.cursor_pos() == (300, 300)
+
+
+def test_the_wheel_goes_the_same_way(runtime, monkeypatch):
+    _clicking(runtime, monkeypatch)
+    origin = runtime.cursor_pos()
+    assert act.scroll(object(), 2).how == "scrolled"
+    sent = [event for event, _ in runtime._hook.sent_mouse]
+    assert sent == [("to", 120, 210), ("to", 120, 210), ("wheel", 2), ("to", *origin)]

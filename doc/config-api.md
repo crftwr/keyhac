@@ -708,6 +708,34 @@ Injected as an absolute position, so pointer acceleration cannot distort the dis
 
 ---
 
+### <kbd>method</kbd> `InputContext.send_mouse_move_to`
+
+```python
+send_mouse_move_to(x: int, y: int) → None
+```
+
+Preview — may change in any release. 
+
+Move the mouse cursor to a place on the screen. 
+
+Where `send_mouse_move` adds a distance to wherever the cursor is when the move goes out, this goes to the place whatever the hand on the mouse did meanwhile: what clicks a control it has hit-tested should use it. Held modifiers stay held, as for `send_mouse_move`. 
+
+
+
+**Args:**
+ 
+ - <b>`x`</b>:  Horizontal position, in the space `cursor_pos()` and 
+ - <b>``screen_frames()` report`</b>:  pixels from the top left. 
+ - <b>`y`</b>:  Vertical position, likewise. 
+
+
+
+**Raises:**
+ 
+ - <b>`ValueError`</b>:  Used outside the context. 
+
+---
+
 ### <kbd>method</kbd> `InputContext.send_mouse_wheel`
 
 ```python

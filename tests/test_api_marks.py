@@ -18,7 +18,7 @@ def test_the_registries_are_published():
 
 
 def test_the_marked_apis_are_the_known_ones():
-    assert api_marks.PREVIEW_APIS == {"UINode.parent"}
+    assert api_marks.PREVIEW_APIS == {"UINode.parent", "InputContext.send_mouse_move_to"}
     assert all(name.startswith("Keymap.") for name in api_marks.DEPRECATED_APIS)
     assert "Keymap.on_key_event" in api_marks.DEPRECATED_APIS
 
