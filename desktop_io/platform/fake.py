@@ -73,6 +73,8 @@ class FakeInputHook(InputHook):
             if event[0] == "move":
                 self._cursor = (self._cursor[0] + event[1],
                                 self._cursor[1] + event[2])
+            elif event[0] == "to":
+                self._cursor = (event[1], event[2])
 
     def cursor_pos(self) -> tuple[int, int]:
         return self._cursor

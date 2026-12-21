@@ -2144,17 +2144,19 @@ class TestClickingAChosenControl:
                       rect=described["rect"]), 0)
 
     def test_the_control_is_clicked_where_it_is(self, engine):
-        """The centre of the control, reached as a move relative to wherever
-        the pointer was - which is the only kind of move the input context
-        offers, against pointer acceleration."""
+        """The centre of the control, reached as a place, not a distance: a
+        hand on the mouse meanwhile cannot add to it. The button goes with the
+        place again, once the screen has been asked again with the pointer
+        there."""
         e = self._keymap(engine)
         control = _ScreenControl(rect=(100, 200, 40, 20), key="target")
         _ScreenControl.at_point = control
         self._choose(control)
         assert _mouse_events(e.hook) == [
-            ("move", 20, 110),          # (100,100) -> the centre, (120,210)
+            ("to", 120, 210),           # (100,100) -> the centre
+            ("to", 120, 210),           # the place tested, with the button
             ("left", True), ("left", False),
-            ("move", -20, -110),        # and back where the user left it
+            ("to", 100, 100),           # and back where the user left it
         ]
         assert control.pressed == [], "the press is the fallback, not the act"
 
@@ -2177,7 +2179,7 @@ class TestClickingAChosenControl:
         _ScreenControl.at_point = _ScreenControl(
             role="AXStaticText", key="text", parent=group)
         self._choose(control)
-        assert [event for event, _ in e.hook.sent_mouse][1] == ("left", True)
+        assert ("left", True) in [event for event, _ in e.hook.sent_mouse]
 
     def test_something_over_the_control_is_pressed_instead(self, engine):
         """A click would land on whatever is in front, which is worse than
@@ -2201,9 +2203,10 @@ class TestClickingAChosenControl:
         self._choose(control)
         assert control.scrolled == 1
         assert _mouse_events(e.hook) == [
-            ("move", 220, 310),         # (100,100) -> the centre it moved to
+            ("to", 320, 410),           # the centre it moved to
+            ("to", 320, 410),
             ("left", True), ("left", False),
-            ("move", -220, -310),
+            ("to", 100, 100),
         ]
         assert control.pressed == []
 
@@ -2254,7 +2257,8 @@ class TestClickingAChosenControl:
         looks = self._looks_that_clear_after(monkeypatch, control, covering, 1)
 
         self._choose(control)
-        assert len(looks) == 2, "it gave up on the first look"
+        # The first look, then the two of the click: before and after the move.
+        assert len(looks) == 3, "it gave up on the first look"
         assert control.pressed == [], "it clicked, once the window had gone"
         assert popped == [], "and said nothing, because nothing went wrong"
 
@@ -2333,7 +2337,7 @@ class TestClickingAChosenControl:
         control = _ScreenControl(key=None)
         _ScreenControl.at_point = _ScreenControl(key=None)   # same description
         self._choose(control)
-        assert _mouse_events(e.hook)[1] == ("left", True)
+        assert ("left", True) in _mouse_events(e.hook)
 
     def test_a_different_description_is_a_different_element(self, engine):
         e = self._keymap(engine)

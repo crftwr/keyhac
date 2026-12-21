@@ -10,6 +10,7 @@ from desktop_io.const import *
 from desktop_io.key import KeyCondition
 from desktop_io.vk import KeyNames, get_key_names
 from desktop_io import log
+from desktop_io.api_marks import preview
 
 logger = log.getLogger("Input")
 
@@ -182,6 +183,27 @@ class InputContext:
         if not self._entered:
             raise ValueError("Not in the context.")
         self._input_seq.append(("mouse", ("move", dx, dy)))
+
+    @preview
+    def send_mouse_move_to(self, x: int, y: int) -> None:
+        """Move the mouse cursor to a place on the screen.
+
+        Where `send_mouse_move` adds a distance to wherever the cursor is when
+        the move goes out, this goes to the place whatever the hand on the
+        mouse did meanwhile: what clicks a control it has hit-tested should use
+        it. Held modifiers stay held, as for `send_mouse_move`.
+
+        Args:
+            x: Horizontal position, in the space `cursor_pos()` and
+                `screen_frames()` report: pixels from the top left.
+            y: Vertical position, likewise.
+
+        Raises:
+            ValueError: Used outside the context.
+        """
+        if not self._entered:
+            raise ValueError("Not in the context.")
+        self._input_seq.append(("mouse", ("to", int(round(x)), int(round(y)))))
 
     def send_mouse_button(self, button: str = "left",
                           down: bool | None = None) -> None:
