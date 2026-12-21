@@ -1106,6 +1106,21 @@ class UIElement:
         return frames
 
     @staticmethod
+    def get_onscreen_window_pids() -> set[int]:
+        """The processes that own a normal window on the screen now, via
+        CGWindowList: one call, where asking each process over AX would be
+        one round trip each.
+
+        lazydocs: ignore
+        """
+        wins = Quartz.CGWindowListCopyWindowInfo(
+            Quartz.kCGWindowListOptionOnScreenOnly
+            | Quartz.kCGWindowListExcludeDesktopElements,
+            Quartz.kCGNullWindowID) or []
+        return {int(w["kCGWindowOwnerPID"]) for w in wins
+                if w.get("kCGWindowLayer", 0) == 0 and "kCGWindowOwnerPID" in w}
+
+    @staticmethod
     def get_onscreen_window_frames() -> list[tuple[float, float, float, float]]:
         """Frames of all normal on-screen windows (AX top-left coords), via
         CGWindowList - far cheaper than per-app AX walks."""
