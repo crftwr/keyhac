@@ -60,7 +60,9 @@ summary of the surface:
   produces on the *active* layout, asked of the OS rather than tabled
   (`NSEvent.eventWithCGEvent_(...).characters` / `ToUnicodeEx`), for the one
   caller that has to reconstruct typed text from hook events: the candidate
-  window's filter field; `check_health()` (periodic-timer driven recovery);
+  window's filter field (`Runtime.char_for_key` takes it to the event-loop
+  thread: on macOS it reads the input source, which macOS 27 allows only
+  there); `check_health()` (periodic-timer driven recovery);
   `hold_input(on_asked)` / `release_input()` where `can_hold` (macOS) — the
   person's keys kept and their clicks dropped while a program acts in front of
   them, the first of either calling `on_asked`, after which what the program
