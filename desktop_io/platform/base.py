@@ -11,6 +11,11 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Sequence
 
 
+class InputReclaimed(RuntimeError):
+    """Raised instead of sending input: the person has asked for the keyboard
+    back while their input was held (InputHook.hold_input)."""
+
+
 @dataclass(frozen=True)
 class KeyEvent:
     """A normalized key event delivered by the OS hook.
@@ -167,6 +172,35 @@ class InputHook(ABC):
 
     def send_text(self, s: str) -> None:
         """Type a literal string (unicode injection). Platform-optional."""
+        raise NotImplementedError
+
+    #: Whether hold_input() works on this platform.
+    can_hold = False
+
+    def hold_input(self, on_asked: Callable[[], None]) -> None:
+        """Hold the person's input back while a program acts in front of them.
+
+        Until release_input(), physical keys are kept, not delivered, and
+        physical button clicks are dropped (the wheel passes). The first key
+        or click held calls on_asked, once, on the hook's thread, so it has
+        to return at once: the person wants the keyboard back. From then on
+        send(), send_text() and send_mouse() raise InputReclaimed rather than
+        go out, a batch of button-ups or key-ups excepted, so nothing is left
+        pressed. The keys are never kept for long: HOLD_GRACE seconds after
+        the person asked they go out anyway, still refusing what the program
+        sends until it calls release_input().
+
+        release_input() lets the kept keys go, in order, to whatever is in
+        front by then: whoever holds should first give the person's window
+        back. A click is not replayed: where it was meant to land, under a
+        window that was in front only for the moment, cannot be told.
+
+        Platform-optional: see can_hold."""
+        raise NotImplementedError
+
+    def release_input(self) -> None:
+        """End hold_input(). Returns at once; the kept keys go out from the
+        hook's thread a moment later. Safe to call when nothing is held."""
         raise NotImplementedError
 
     def send_mouse(self, events: Sequence[tuple], replay: bool = False) -> None:

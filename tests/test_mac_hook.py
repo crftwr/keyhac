@@ -321,3 +321,110 @@ def test_mouse_event_without_handler_is_ignored(h):
     event = mouse_event(h, h.Q.kCGEventOtherMouseDown)
     assert h.deliver(event) is event
     assert h.keys == []
+
+
+# -- hold_input: the person's input waits while a program acts in front ------
+
+def mouse(h, event_type):
+    return FakeEvent(0, HID_ID, event_type)
+
+
+def held(h):
+    asked = []
+    h.hook.hold_input(lambda: asked.append(True))
+    return asked
+
+
+def test_held_keys_are_kept_and_the_first_asks(h):
+    asked = held(h)
+    assert h.deliver(h.real(0x00, True)) is None
+    assert h.deliver(h.real(0x00, False)) is None
+    assert asked == [True]           # once, not for every key
+    assert h.keys == [] and h.posted == []
+
+
+def test_kept_keys_stay_while_injected_ones_drain(h):
+    held(h)
+    h.deliver(h.real(0x00, True))
+    h.hook._asked = False            # as if asked and then allowed to go on
+    h.hook.send([(0x04, True)])
+    h.deliver(h.posted[0])           # in-flight drained: nothing re-posted
+    assert len(h.posted) == 1
+    h.tick(3)
+    assert len(h.posted) == 1
+
+
+def test_released_keys_go_out_in_order(h):
+    held(h)
+    h.deliver(h.real(0x00, True))
+    h.deliver(h.real(0x0B, True))
+    h.hook.release_input()
+    assert h.posted == []            # the timer sends them
+    h.tick()
+    from desktop_io.platform.mac.hook import REPOST_TAG
+    assert [(e.vk, e.user_data) for e in h.posted] == [(0x00, REPOST_TAG), (0x0B, REPOST_TAG)]
+    for event in list(h.posted):
+        h.deliver(event)
+    assert [k.vk for k in h.keys] == [0x00, 0x0B]
+
+
+def test_once_asked_what_is_sent_is_refused_but_ups_go(h):
+    from desktop_io.platform.base import InputReclaimed
+    held(h)
+    h.hook.send([(0x04, True), (0x04, False)])     # before asking: goes
+    h.deliver(h.real(0x00, True))
+    with pytest.raises(InputReclaimed):
+        h.hook.send([(0x37, True)])
+    with pytest.raises(InputReclaimed):
+        h.hook.send_text("x")
+    with pytest.raises(InputReclaimed):
+        h.hook.send_mouse([("move", 5, 5), ("left", True), ("left", False)])
+    before = len(h.posted)
+    h.hook.send([(0x38, False)])                   # nothing left pressed
+    assert len(h.posted) == before + 1
+    h.hook.release_input()
+    h.hook.send([(0x04, True)])                    # released: goes again
+
+
+def test_the_keys_go_out_a_moment_after_asking_even_if_still_held(h):
+    from desktop_io.platform.base import InputReclaimed
+    from desktop_io.platform.mac.hook import MacInputHook
+    held(h)
+    h.deliver(h.real(0x00, True))
+    h.tick(int(MacInputHook.HOLD_GRACE / MacInputHook.TIMER_INTERVAL) - 2)
+    assert h.posted == []
+    h.tick(3)
+    assert [e.vk for e in h.posted] == [0x00]
+    with pytest.raises(InputReclaimed):            # still refused until released
+        h.hook.send([(0x04, True)])
+
+
+def test_a_click_while_held_is_dropped_with_its_up_and_asks(h):
+    Q = h.Q
+    asked = held(h)
+    seen = []
+    h.hook._on_mouse = seen.append
+    assert h.deliver(mouse(h, Q.kCGEventLeftMouseDown)) is None
+    assert asked == [True] and seen == ["button"]
+    h.hook.release_input()
+    assert h.deliver(mouse(h, Q.kCGEventLeftMouseUp)) is None   # its up, after
+    up = mouse(h, Q.kCGEventLeftMouseUp)
+    assert h.deliver(up) is up                                   # the next passes
+    assert h.posted == []                                        # never replayed
+
+
+def test_the_wheel_is_not_held(h):
+    held(h)
+    wheel = mouse(h, h.Q.kCGEventScrollWheel)
+    assert h.deliver(wheel) is wheel
+    assert h.hook._asked is False
+
+
+def test_nothing_held_nothing_changes(h):
+    click = mouse(h, h.Q.kCGEventLeftMouseDown)
+    assert h.deliver(click) is click
+    up = mouse(h, h.Q.kCGEventLeftMouseUp)
+    assert h.deliver(up) is up
+    h.hook.release_input()                         # safe when nothing is held
+    event = h.real(0x00, True)
+    assert h.deliver(event) is event
