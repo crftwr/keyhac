@@ -63,11 +63,11 @@ summary of the surface:
   window's filter field (`Runtime.char_for_key` takes it to the event-loop
   thread: on macOS it reads the input source, which macOS 27 allows only
   there); `check_health()` (periodic-timer driven recovery);
-  `hold_input(on_asked)` / `release_input()` where `can_hold` (macOS) — the
-  person's keys kept and their clicks dropped while a program acts in front of
-  them, the first of either calling `on_asked`, after which what the program
-  sends raises `InputReclaimed` (Yorozu, which borrows the foreground; Keyhac
-  does not use it).
+  `hold_input(on_asked)` / `release_input()` where `can_hold` (macOS,
+  Windows) — the person's keys and clicks dropped, never replayed, while a
+  program acts in front of them, the first of either calling `on_asked`,
+  after which what the program sends raises `InputReclaimed` (Yorozu, which
+  borrows the foreground; Keyhac does not use it).
 - **`FocusProvider`** — `get_focus() -> Focus | None`.
 - **`EventLoop`** — `run` / `stop` / `call_later(delay_seconds, func)`; in UI mode
   the PuiKit backend fills this role, in `--no-ui` mode a per-OS minimal loop does.
@@ -220,10 +220,12 @@ a few AX calls need `objc.loadBundleFunctions`-style care).
   consumed and never enter the key deferral queue, and own output is
   recognized by event source, mirroring the WH_MOUSE_LL rules. The one
   exception is `hold_input`: while it holds, a physical button-down is
-  dropped, and so is its up, which is why the up types are tapped too. The
-  kept keys sit in the deferral queue, which does not flush while held, and
-  go out as its re-posts from the timer once released, or `HOLD_GRACE` (1 s)
-  after the person asked at the latest.
+  dropped, and so is its up, which is why the up types are tapped too. Keys
+  pressed meanwhile are dropped before the deferral queue, with their ups;
+  the keys pass again once released, or `HOLD_GRACE` (1 s) after the person
+  asked at the latest. On Windows the low-level hooks do the same, returning
+  1 for what is dropped; clicks only where `WH_MOUSE_LL` is installed (with
+  `on_mouse`).
 
 - **IME**: Text Input Sources (Carbon TIS), which PyObjC does not wrap — reached
   by ctypes against `Carbon.framework`, as `keyboard_layout()` already does.
