@@ -41,7 +41,7 @@ from typing import Callable, Sequence
 
 import Quartz
 
-from desktop_io.platform.base import InputHook, InputReclaimed, KeyEvent
+from desktop_io.platform.base import AS_IS_MARK, InputHook, InputReclaimed, KeyEvent
 from desktop_io.const import (
     MODKEY_ALT, MODKEY_ALT_L, MODKEY_ALT_R,
     MODKEY_CMD, MODKEY_CMD_L, MODKEY_CMD_R,
@@ -84,12 +84,12 @@ VK_CAPITAL = 0x39
 # Hardware events carry 0; a foreign synthetic event colliding with this
 # exact value would merely skip one deferral, so no stronger scheme is needed.
 # Numbered with the Windows signatures (platform/win/hook.py), where nothing
-# is re-posted and 0x04 is therefore not used.
+# is re-posted and 0x04 is therefore not used (0x03 was once the as-is mark).
 REPOST_TAG = 0x4B484304  # "KHC" 0x04
 
 # The same field, marking InputHook.as_is output, whoever sent it. The same
 # value as on Windows (EXTRA_INFO_AS_IS), so a program needs to know only one.
-AS_IS_TAG = 0x4B484303  # "KHC" 0x03
+AS_IS_TAG = AS_IS_MARK
 
 # modifier key code -> its device flag
 _KEYCODE_FLAGS = {
