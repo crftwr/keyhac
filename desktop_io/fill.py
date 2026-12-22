@@ -7,7 +7,8 @@ success (doc/dev/ai-integration.md §7.3).
     paste      clipboard + Cmd/Ctrl-V.  Fast, bypasses the IME, fires the
                input events a web framework listens for.  Costs the clipboard,
                which is why preserve_clipboard() exists, and some fields
-               refuse paste outright.
+               refuse paste outright.  What it puts there is marked
+               concealed, so clipboard histories keep none of it.
     keys       key injection.  Works everywhere and produces the most faithful
                event stream, but it is slow and it goes through the IME - with
                a CJK input source active, typed Latin text can arrive composed.
@@ -450,13 +451,22 @@ def _paste(text: str, clear: bool, confirm, settle: bool = False) -> bool:
     all.  It is a weaker guarantee than confirm() and the caller is told so.
     The same goes for a field that read as `text` before the paste: confirm()
     answers at once, and restoring then had Chrome paste the old clipboard.
+
+    The text is marked concealed in the same write, always: it is borrowed,
+    never something the user copied, so a clipboard history has no reason to
+    keep it, and what it holds (a password, an address) cannot be told by
+    looking. Histories skip concealed content (macOS
+    org.nspasteboard.ConcealedType, Windows
+    ExcludeClipboardContentFromMonitorProcessing); the pasting application
+    reads the text as usual. Marked in a second write it would be too late:
+    Keyhac's history looks every 0.1 s.
     """
     runtime = Runtime.get_instance()
     clipboard = runtime.clipboard if runtime else None
     if clipboard is None:
         raise RuntimeError("no clipboard available for the paste method")
     with preserve_clipboard():
-        clipboard.set_text(text)
+        _set_concealed(clipboard, text)
         with runtime.get_input_context() as ctx:
             if clear:
                 _select_all(ctx)
@@ -469,6 +479,14 @@ def _paste(text: str, clear: bool, confirm, settle: bool = False) -> bool:
                 f"value cannot be read back.")
             time.sleep(PASTE_SETTLE)
         return bool(confirm())
+
+
+def _set_concealed(clipboard, text: str) -> None:
+    try:
+        clipboard.set_text(text, concealed=True)
+    except TypeError:
+        # A provider from before concealed= still pastes, unmarked.
+        clipboard.set_text(text)
 
 
 def _type(text: str, clear: bool) -> None:
