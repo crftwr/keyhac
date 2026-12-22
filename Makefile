@@ -173,7 +173,7 @@ help:
 	@echo "  Run targets accept ARGS, e.g. make run-sandbox ARGS=-d"
 	@echo "  PuiKit installs from PyPI by default; to develop against a local"
 	@echo "  checkout, set PUIKIT_DIR (Makefile.local / env), e.g. PUIKIT_DIR=../puikit"
-	@echo "  desktop-io the same, with DESKTOP_IO_DIR=../desktop-io (needed until it is on PyPI)"
+	@echo "  desktop-io the same, with DESKTOP_IO_DIR=../desktop-io"
 	@echo "  macOS: the terminal app needs the Accessibility permission."
 	@echo "  NOTE: quit Keyhac 1.x (keyhac-mac / keyhac-win) first - two keyboard"
 	@echo "  hooks processing the same keys will conflict."
@@ -291,9 +291,7 @@ install-desktop-io: check-venv
 			echo "desktop-io from PyPI already satisfies $$req; skipping."; \
 		else \
 			echo "Installing desktop-io ($$req) from PyPI..."; \
-			$(VENV_PIP) install --no-deps "$$req" || { \
-				echo "Error: desktop-io is not on PyPI yet. Set DESKTOP_IO_DIR to a checkout (Makefile.local: DESKTOP_IO_DIR = ../desktop-io)."; \
-				exit 1; }; \
+			$(VENV_PIP) install --force-reinstall --no-deps "$$req"; \
 		fi; \
 	fi
 
