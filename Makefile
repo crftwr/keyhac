@@ -92,6 +92,14 @@ EXTRAS := dev
 -include Makefile.local
 PUIKIT_DIR ?=
 
+# --- desktop-io source: the same two ways as PuiKit ---------------------------
+# desktop-io (crftwr/desktop-io) is the desktop layer Keyhac is built on. Set
+# DESKTOP_IO_DIR to a local checkout to install it editable from there, as for
+# PuiKit; unset, it comes from PyPI. Until its first release it is on PyPI
+# not at all, so set DESKTOP_IO_DIR (Makefile.local: DESKTOP_IO_DIR = ../desktop-io).
+# `make install-desktop-io` switches an existing venv between the two.
+DESKTOP_IO_DIR ?=
+
 # Extra arguments for run targets, e.g. `make run ARGS="-d"`.
 ARGS :=
 
@@ -105,7 +113,7 @@ SANDBOX_CONFIG := .sandbox/config.py
 # pyproject.toml changes.
 VENV_STAMP := $(VENV)/.installed
 
-.PHONY: help banner venv install install-puikit check-venv test run run-debug run-sandbox echo caret-probe mac-focus-pass mac-focus-push-pass icons icons-check \
+.PHONY: help banner venv install install-puikit install-desktop-io check-venv test run run-debug run-sandbox echo caret-probe mac-focus-pass mac-focus-push-pass icons icons-check \
         test-vm run-vm release-test api-reference api-reference-check api-snapshot release-review check-docs fix-docs skill-bundle qa \
         clean clean-venv clean-macos clean-windows clean-windows-cache \
         tag release-github release-whl release-skill release-status build publish-testpypi \
@@ -121,6 +129,7 @@ help:
 	@echo "  make install     - (re)install keyhac into the venv (editable, with dev deps)"
 	@echo "  make install-puikit - (re)install PuiKit into the venv: editable from"
 	@echo "                     PUIKIT_DIR if set, else the released build from PyPI"
+	@echo "  make install-desktop-io - the same for desktop-io, with DESKTOP_IO_DIR"
 	@echo "  make test        - run the engine test suite (no permissions needed)"
 	@echo "  make test-vm GUEST=qa-win - the suite in a VM, desktop tests included"
 	@echo "                     (PACKAGES=pypi: PuiKit and quality-loop from PyPI;"
@@ -164,6 +173,7 @@ help:
 	@echo "  Run targets accept ARGS, e.g. make run-sandbox ARGS=-d"
 	@echo "  PuiKit installs from PyPI by default; to develop against a local"
 	@echo "  checkout, set PUIKIT_DIR (Makefile.local / env), e.g. PUIKIT_DIR=../puikit"
+	@echo "  desktop-io the same, with DESKTOP_IO_DIR=../desktop-io (needed until it is on PyPI)"
 	@echo "  macOS: the terminal app needs the Accessibility permission."
 	@echo "  NOTE: quit Keyhac 1.x (keyhac-mac / keyhac-win) first - two keyboard"
 	@echo "  hooks processing the same keys will conflict."
@@ -196,7 +206,8 @@ help:
 # The venv is made once, on the interpreter FIND_PYTHON picks; a changed
 # pyproject.toml reinstalls into it rather than remaking it on whatever is
 # newest by then. `make clean-venv venv` moves it to another Python.
-$(VENV_STAMP): pyproject.toml $(if $(PUIKIT_DIR),$(PUIKIT_DIR)/pyproject.toml)
+$(VENV_STAMP): pyproject.toml $(if $(PUIKIT_DIR),$(PUIKIT_DIR)/pyproject.toml) \
+               $(if $(DESKTOP_IO_DIR),$(DESKTOP_IO_DIR)/pyproject.toml)
 	@if [ ! -x $(VENV_PYTHON) ]; then \
 		best="$(PYTHON)"; \
 		if [ -z "$$best" ]; then $(FIND_PYTHON); fi; \
@@ -205,6 +216,7 @@ $(VENV_STAMP): pyproject.toml $(if $(PUIKIT_DIR),$(PUIKIT_DIR)/pyproject.toml)
 	fi
 	$(VENV_PYTHON) -m pip install --upgrade pip
 	@$(MAKE) install-puikit
+	@$(MAKE) install-desktop-io
 	$(VENV_PIP) install -e ".[$(EXTRAS)]"
 	@touch $(VENV_STAMP)
 
@@ -250,6 +262,38 @@ install-puikit: check-venv
 		else \
 			echo "Installing PuiKit ($$req) from PyPI..."; \
 			$(VENV_PIP) install --force-reinstall --no-deps "$$req"; \
+		fi; \
+	fi
+
+# desktop-io into $(VENV), as install-puikit does PuiKit: editable from
+# DESKTOP_IO_DIR when set, otherwise the release pyproject.toml names, from PyPI.
+install-desktop-io: check-venv
+	@info=$$($(VENV_PIP) show desktop-io 2>/dev/null); \
+	editloc=$$(echo "$$info" | sed -n 's/^Editable project location: //p'); \
+	if [ -n "$(DESKTOP_IO_DIR)" ]; then \
+		if [ ! -d "$(DESKTOP_IO_DIR)" ]; then \
+			echo "Error: desktop-io not found at '$(DESKTOP_IO_DIR)'. Set DESKTOP_IO_DIR to your checkout."; \
+			exit 1; \
+		fi; \
+		want=$$(cd "$(DESKTOP_IO_DIR)" && pwd -P); \
+		have=""; \
+		[ -n "$$editloc" ] && [ -d "$$editloc" ] && have=$$(cd "$$editloc" && pwd -P); \
+		if [ -n "$$have" ] && [ "$$have" = "$$want" ]; then \
+			echo "desktop-io already editable from $$want; skipping."; \
+		else \
+			echo "Installing desktop-io (editable) from $(DESKTOP_IO_DIR)..."; \
+			$(VENV_PIP) install -e "$(DESKTOP_IO_DIR)"; \
+		fi; \
+	else \
+		req=$$($(VENV_PYTHON) -c 'import tomllib, pathlib; print(next(r for r in tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["dependencies"] if r.startswith("desktop-io")))'); \
+		if [ -n "$$info" ] && [ -z "$$editloc" ] && \
+		   $(VENV_PYTHON) -c 'import sys, importlib.metadata as m; from packaging.requirements import Requirement; sys.exit(not Requirement(sys.argv[1]).specifier.contains(m.version("desktop-io"), prereleases=True))' "$$req" 2>/dev/null; then \
+			echo "desktop-io from PyPI already satisfies $$req; skipping."; \
+		else \
+			echo "Installing desktop-io ($$req) from PyPI..."; \
+			$(VENV_PIP) install --no-deps "$$req" || { \
+				echo "Error: desktop-io is not on PyPI yet. Set DESKTOP_IO_DIR to a checkout (Makefile.local: DESKTOP_IO_DIR = ../desktop-io)."; \
+				exit 1; }; \
 		fi; \
 	fi
 
@@ -782,8 +826,9 @@ WINDOWS_APP_BUNDLE := $(WINDOWS_APP_BUNDLE_$(ARCH))
 # .exe. All wildcarded so a missing optional input expands to nothing rather
 # than a "no rule to make target" error.
 #
-# PuiKit is deliberately absent: it ships in the bundle but comes from outside
-# this tree, so changes there still need an explicit 'make windows-app'. The
+# PuiKit and desktop-io are deliberately absent: they ship in the bundle but
+# come from outside this tree, so changes there still need an explicit
+# 'make windows-app'. The
 # venv stamp is a prerequisite instead, so a pyproject.toml change (a raised
 # puikit>= pin) refreshes the venv before the bundle copies from it, and
 # tools/collect_dependencies.py fails the build if the venv still falls short.
@@ -795,9 +840,6 @@ WINDOWS_APP_SOURCES := $(wildcard windows_app/src/*.c) \
                        $(wildcard keyhac/core/*.py) \
                        $(wildcard keyhac/platform/*.py) \
                        $(wildcard keyhac/platform/win/*.py) \
-                       $(wildcard desktop_io/*.py) \
-                       $(wildcard desktop_io/platform/*.py) \
-                       $(wildcard desktop_io/platform/win/*.py) \
                        $(wildcard keyhac/ui/*.py)
 
 $(WINDOWS_APP_BUNDLE_x64): $(WINDOWS_APP_SOURCES) $(VENV_STAMP)

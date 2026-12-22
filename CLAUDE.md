@@ -32,6 +32,7 @@ Documentation:
 |---|---|---|
 | `../keyhac-win` | Python 3.13 + thin C++ launcher. UI via `ckit`, input via `pyauto` (external C++ extension repos, **not present in this checkout**). | Synchronous `WH_KEYBOARD_LL` hook semantics, modifier-state engine, one-shot/multi-stroke logic, hook-recovery, clipboard history, list window UX, full feature set. |
 | `../keyhac-mac` | Swift/SwiftUI menu-bar app embedding CPython 3.13 via a C++ bridge. | CGEventTap semantics (re-enable, event-source filtering, deferred-event reordering), AX focus paths, the **modern snake_case config API that Keyhac2 adopted as its baseline**, ThreadedAction model. |
+| `../desktop-io` | Reading and driving the desktop, PyPI `desktop-io` (not released yet). Was Keyhac's `desktop_io/` until it became its own repository. | Not read-only: Keyhac's desktop layer. Its own tests cover it; Keyhac's cover Keyhac on top of it. |
 | `../puikit` | Pure-Python UI toolkit, PyPI `puikit`. Backends: curses / macOS (PyObjC+AppKit) / Windows (ctypes+Direct2D) / web / memory. | The UI layer for Keyhac2. Its `CLAUDE.md` documents a strict additive API-compatibility policy — all Keyhac2-driven extensions must follow it. |
 
 Feature reference is frozen at win 1.83 / mac 1.68; changes upstream after that are
@@ -73,11 +74,6 @@ keyhac/
   ui/          # PuiKit-based: console, chooser, balloon, tray, runtime (backend holder)
   main.py      # bootstrap: loop setup, hook install, config load
   _config.py   # the config.py template copied on first run
-desktop_io/    # reading and driving the desktop, without Keyhac: Runtime, UI tree,
-               # waits / clicks / field writes, key output. Never imports keyhac
-  platform/    # base.py interface definitions + fake.py test doubles
-    win/       # ctypes: WH_KEYBOARD_LL/WH_MOUSE_LL, SendInput, UIA, Win32 windows
-    mac/       # PyObjC: CGEventTap, CGEventPost, AXUIElement, NSWorkspace, NSPasteboard
 windows_app/   # Keyhac.exe launcher + bundle build (build.ps1)
 macos_app/     # Keyhac.app launcher + bundle build (build.sh, create_dmg.sh)
 art/           # hand-maintained SVG icon sources (rendered by tools/make_icons.py)
@@ -90,12 +86,14 @@ tools/         # icon pipeline, Pages banner render, release scripts, hook_echo 
 - `tests/data/api_snapshot.txt` lists the public API with signatures and status.
   After an intended API change, run `make api-snapshot`, which refuses a breaking
   change within a major version. New API that may still change carries `@preview`
-  (`desktop_io/api_marks.py`). A callback never gains an argument: see
+  (`desktop_io.api_marks`). A callback never gains an argument: see
   [The public API stays thin](doc/dev/design-notes.md#the-public-api-stays-thin).
-- `desktop_io/` must not import `keyhac`. The old names (`keyhac.core.uitree`, ...)
-  are aliases for existing code; import from `desktop_io` in new code.
-- `keyhac/core/`, and `desktop_io/` outside `platform/`, must not import OS modules (`ctypes.windll`, `AppKit`, `Quartz`,
-  Win32 constants). All OS access goes through `desktop_io/platform/` interfaces.
+- The desktop layer is **desktop-io** (`../desktop-io`, crftwr/desktop-io): the
+  platform hooks, the element tree, waits, clicks, field writes, key output and
+  `Runtime`. It never imports `keyhac`. The old names (`keyhac.core.uitree`, ...)
+  are aliases for its modules; import from `desktop_io` in new code.
+- `keyhac/core/` must not import OS modules (`ctypes.windll`, `AppKit`, `Quartz`,
+  Win32 constants). All OS access goes through `desktop_io.platform` interfaces.
 - UI code talks to PuiKit only; no direct AppKit/Win32 in `keyhac/ui/`.
 - Windows ctypes: every prototype (`argtypes`/`restype`) is declared explicitly —
   mandatory on 64-bit, where the default c_int restype truncates handles (this broke
@@ -126,7 +124,7 @@ tools/         # icon pipeline, Pages banner render, release scripts, hook_echo 
 - **Subtle inherited behaviors are load-bearing** — do not "simplify" them. The list
   (L/R-agnostic `KeyCondition.__eq__`, `force_LR` output, never-emitted user
   modifiers, unmatched-consume in multi-stroke, pass-through-on-error, the three
-  keyhac-mac hook bugs fixed in `desktop_io/platform/mac/hook.py`'s docstring) is in
+  keyhac-mac hook bugs fixed in desktop-io's `desktop_io/platform/mac/hook.py` docstring) is in
   [doc/dev/design-notes.md](doc/dev/design-notes.md).
 - PuiKit changes are developed in `../puikit` and must respect its additive API
   policy (new capability flags default off; new `Backend` methods get base
@@ -136,6 +134,13 @@ tools/         # icon pipeline, Pages banner render, release scripts, hook_echo 
   written; an editable checkout is for puikit development only (set
   `PUIKIT_DIR` in gitignored `Makefile.local`; `make install-puikit` switches
   an existing venv).
+- desktop-io changes are developed in `../desktop-io`, on a feature branch with a
+  pull request there, and Keyhac's `desktop-io>=` pin in `pyproject.toml` names
+  the release it needs. Until desktop-io's first release it is not on PyPI, so
+  set `DESKTOP_IO_DIR = ../desktop-io` in `Makefile.local` (`make
+  install-desktop-io` switches an existing venv), and Keyhac is not released.
+  Its API is part of Keyhac's (`InputContext`, `keymap.ui`, ...), so it follows
+  the same additive policy.
 - `../keyhac-win` and `../keyhac-mac` are **read-only** references. Never modify them.
 - Build/release infra follows XeFM's Makefile/bundle system (the author's shipped
   PuiKit app) — port from it rather than inventing new schemes.

@@ -22,9 +22,10 @@ text — travels with it. That ``.dist-info`` set is what
 THIRD_PARTY_NOTICES file, so trimming to the real runtime set here also trims
 the notices to what is actually shipped.
 
-Note: PuiKit is installed editable during development and is copied into the
-bundle separately by each build script (its editable shim would be broken on the
-target machine), so it is intentionally not collected here. Pass
+Note: PuiKit and desktop-io are installed editable during development and are
+copied into the bundle separately by each build script (their editable shims
+would be broken on the target machine), so they are intentionally not
+collected here. Pass
 ``--include-deps-of puikit`` to still pull in PuiKit's own runtime deps (e.g.
 ``numpy``, which the Windows Direct2D backend imports) without copying PuiKit.
 
@@ -196,7 +197,7 @@ def resolve_runtime_closure(seed_names):
 
 #: Distributions the build scripts copy from their source rather than through
 #: this collector, so an editable install of one still ships whole.
-_COPIED_FROM_SOURCE = {"puikit"}
+_COPIED_FROM_SOURCE = {"puikit", "desktop-io"}
 
 
 def _local_source(dist):

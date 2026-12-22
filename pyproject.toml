@@ -93,6 +93,12 @@ dependencies = [
     # detaches a closed macOS window from its view, which could crash when a
     # window opened and closed before an event was pumped (puikit#195).
     "puikit>=1.55.0",
+    # The desktop layer Keyhac is built on: the platform hooks, the element
+    # tree, the waits, clicks and field writes. It was Keyhac's own desktop_io/
+    # until it became a distribution of its own (crftwr/desktop-io). Not on
+    # PyPI yet: until its 0.1.0, a development venv installs it from a local
+    # checkout (DESKTOP_IO_DIR, see Makefile), and Keyhac is not released.
+    "desktop-io>=0.1.0.dev0",
     # 13.1: a Python CGEventTap callback no longer leaks every event it
     # returns (ronaldoussoren/pyobjc#695) - each keystroke passed through.
     'pyobjc-framework-Cocoa>=13.1; sys_platform == "darwin"',
@@ -142,10 +148,6 @@ Documentation = "https://github.com/crftwr/keyhac/tree/main/doc"
 
 [tool.setuptools]
 packages = [
-    "desktop_io",
-    "desktop_io.platform",
-    "desktop_io.platform.mac",
-    "desktop_io.platform.win",
     "keyhac",
     "keyhac.core",
     "keyhac.mcp",

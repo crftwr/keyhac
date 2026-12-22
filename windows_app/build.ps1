@@ -462,7 +462,16 @@ function Copy-Tree ($src, $dst) {
 }
 
 Copy-Tree (Join-Path $ProjectRoot 'keyhac') (Join-Path $AppDir 'keyhac')
-Copy-Tree (Join-Path $ProjectRoot 'desktop_io') (Join-Path $AppDir 'desktop_io')
+
+# desktop-io, the desktop layer Keyhac is built on, from wherever the venv
+# imports it (a DESKTOP_IO_DIR checkout installed editable, or PyPI's release),
+# as PuiKit is below.
+$DesktopIoSrc = & $VenvPy -c "import desktop_io, os; print(os.path.dirname(os.path.abspath(desktop_io.__file__)))"
+if ($LASTEXITCODE -ne 0 -or -not $DesktopIoSrc -or -not (Test-Path $DesktopIoSrc)) {
+    Fail "desktop-io not importable from the venv (resolved: '$DesktopIoSrc'). Install it: make install-desktop-io"
+}
+Info "desktop-io source: $DesktopIoSrc"
+Copy-Tree $DesktopIoSrc (Join-Path $AppDir 'desktop_io')
 
 # The MCP stdio bridge, as a console script.
 #
@@ -543,7 +552,7 @@ if (Test-Path (Join-Path $ProjectRoot 'LICENSE')) {
 # markers, so the pyobjc frameworks are not picked up on Windows.
 # --include-deps-of puikit pulls in PuiKit's own runtime deps (numpy, which the
 # win32 Direct2D backend imports) without copying PuiKit itself (its source is
-# copied into app\puikit above). Each dist is copied with its .dist-info, whose
+# copied into app\puikit above); desktop-io the same (into app\desktop_io). Each dist is copied with its .dist-info, whose
 # license text the notices generator reads in Step 5b. Cross-compiling, the venv
 # still decides what goes in and at which versions, but its files are for the
 # wrong architecture, so the collector installs wheels for the target instead.
@@ -552,7 +561,8 @@ Info 'Step 5: Collecting third-party dependencies...'
 $SitePkgsDest = Join-Path $AppRoot 'Lib\site-packages'
 $SharedCollector = Join-Path $ProjectRoot 'tools\collect_dependencies.py'
 $Pyproject = Join-Path $ProjectRoot 'pyproject.toml'
-$CollectorArgs = @('--pyproject', $Pyproject, '--dest', $SitePkgsDest, '--include-deps-of', 'puikit')
+$CollectorArgs = @('--pyproject', $Pyproject, '--dest', $SitePkgsDest,
+                   '--include-deps-of', 'puikit', '--include-deps-of', 'desktop-io')
 if ($Cross) {
     $CollectorArgs += @('--target-platform', @{ x64 = 'win_amd64'; arm64 = 'win_arm64' }[$Arch])
 }
@@ -608,6 +618,27 @@ if ($PuikitLicense -and (Test-Path $PuikitLicense)) {
     $NoticesExtras += @('--extra', "PuiKit (MIT License)=$PuikitLicense")
 } else {
     Fail "PuiKit LICENSE not found (looked for '$rootLicense' and puikit-*.dist-info under '$PuikitParent'). Install it: make install-puikit"
+}
+
+# desktop-io's LICENSE, found the same two ways as PuiKit's.
+$DesktopIoParent = Split-Path -Parent $DesktopIoSrc
+$DesktopIoLicense = $null
+$rootLicense = Join-Path $DesktopIoParent 'LICENSE'
+if (Test-Path $rootLicense) {
+    $DesktopIoLicense = $rootLicense
+} else {
+    $distInfo = Get-ChildItem -Path $DesktopIoParent -Directory -Filter 'desktop_io-*.dist-info' -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+    if ($distInfo) {
+        $DesktopIoLicense = Get-ChildItem -Path $distInfo.FullName -Recurse -File -ErrorAction SilentlyContinue |
+                            Where-Object { $_.Name -match '^LICEN[SC]E' } |
+                            Select-Object -First 1 -ExpandProperty FullName
+    }
+}
+if ($DesktopIoLicense -and (Test-Path $DesktopIoLicense)) {
+    $NoticesExtras += @('--extra', "desktop-io (MIT License)=$DesktopIoLicense")
+} else {
+    Fail "desktop-io LICENSE not found (looked for '$rootLicense' and desktop_io-*.dist-info under '$DesktopIoParent'). Install it: make install-desktop-io"
 }
 
 # Bundled fonts (SIL OFL 1.1) - the license files travel inside the copied

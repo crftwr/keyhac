@@ -1,5 +1,9 @@
 # Platform layer
 
+The platform layer is desktop-io's (crftwr/desktop-io), which was Keyhac's
+`desktop_io/`; the paths here are in that repository. This page stays here until
+desktop-io has developer docs of its own.
+
 What is genuinely OS-specific, how the two OSes differ, and the interfaces that hide it.
 Everything here is grounded in how keyhac-win (pyauto/`WH_KEYBOARD_LL`) and keyhac-mac
 (`CGEventTap`) actually behave in production.
