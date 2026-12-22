@@ -383,6 +383,26 @@ def test_a_field_that_already_reads_as_the_text_holds_the_clipboard(wired, monke
     assert clipboard.get_text() == "what the user had copied"
 
 
+def test_what_is_pasted_is_concealed_and_the_clipboard_put_back(wired):
+    """Borrowed, never copied by the user: a clipboard history keeps none of it."""
+    _keymap, clipboard = wired
+    assert fill._paste("REC-001", clear=False, confirm=lambda: True) is True
+    assert clipboard.concealed_writes == ["REC-001"]
+    assert clipboard.get_text() == "what the user had copied"
+
+
+def test_a_provider_without_concealed_still_pastes(wired):
+    _keymap, clipboard = wired
+
+    def plain(s):
+        clipboard.text = s
+        clipboard.writes.append(s)
+    clipboard.set_text = plain
+    assert fill._paste("REC-001", clear=False, confirm=lambda: True) is True
+    assert "REC-001" in clipboard.writes
+    assert clipboard.get_text() == "what the user had copied"
+
+
 def test_verified_paste_does_not_pay_the_settle(wired, monkeypatch):
     """confirm() is the better signal, so the fixed delay is not also spent."""
     slept = []
