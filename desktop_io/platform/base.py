@@ -180,20 +180,21 @@ class InputHook(ABC):
     def hold_input(self, on_asked: Callable[[], None]) -> None:
         """Hold the person's input back while a program acts in front of them.
 
-        Until release_input(), physical keys are kept, not delivered, and
-        physical button clicks are dropped (the wheel passes). The first key
-        or click held calls on_asked, once, on the hook's thread, so it has
-        to return at once: the person wants the keyboard back. From then on
-        send(), send_text() and send_mouse() raise InputReclaimed rather than
-        go out, a batch of button-ups or key-ups excepted, so nothing is left
-        pressed. The keys are never kept for long: HOLD_GRACE seconds after
-        the person asked they go out anyway, still refusing what the program
-        sends until it calls release_input().
-
-        release_input() lets the kept keys go, in order, to whatever is in
-        front by then: whoever holds should first give the person's window
-        back. A click is not replayed: where it was meant to land, under a
-        window that was in front only for the moment, cannot be told.
+        Until release_input(), physical key presses and button clicks are
+        dropped, and so are their releases (the wheel passes). Nothing is
+        replayed: a key that arrives late can land in another window, or after
+        what it was meant for has changed. The release of a key pressed
+        before the hold goes on, or it would stay down; it does not count as
+        asking, as it may be the hotkey that started the program's work. The
+        first press or click dropped calls on_asked, once, on the hook's
+        thread, so it has to return at once: the person wants the keyboard
+        back. From then on send(), send_text() and send_mouse() raise
+        InputReclaimed rather than go out, a batch of button-ups or key-ups
+        excepted, so nothing is left pressed. The person is never kept out
+        for long: HOLD_GRACE seconds after they asked, their keys pass again,
+        while what the program sends is still refused until it calls
+        release_input(). Whoever holds should give the person's window back
+        before release_input(), so what they type next lands there.
 
         Platform-optional: see can_hold."""
         raise NotImplementedError

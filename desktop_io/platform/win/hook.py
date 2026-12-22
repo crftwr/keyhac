@@ -33,7 +33,7 @@ import sys
 import time
 from typing import Callable, Sequence
 
-from desktop_io.platform.base import InputHook, KeyEvent
+from desktop_io.platform.base import InputHook, InputReclaimed, KeyEvent
 from desktop_io.const import (
     MODKEY_ALT, MODKEY_ALT_L, MODKEY_ALT_R,
     MODKEY_CMD, MODKEY_CMD_L, MODKEY_CMD_R,
@@ -76,6 +76,9 @@ if sys.platform == "win32":
     MOUSE_CANCEL_MSGS = frozenset([
         WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN, WM_XBUTTONDOWN,
     ]) | MOUSE_WHEEL_MSGS
+    # A button's up message is the one after its down (WM_LBUTTONUP 0x0202...).
+    MOUSE_UP_OF = {down: down + 1 for down in (
+        WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN, WM_XBUTTONDOWN)}
 
     LLKHF_EXTENDED = 0x01
     LLKHF_INJECTED = 0x10
@@ -351,6 +354,16 @@ class WinInputHook(InputHook):
         self._seen_down = set()
         self._out_of_reach_title = None  # said so about this window already
         self._elsewhere = False         # input is on a secure desktop
+        # hold_input: whether the person's input is held, the callback for
+        # their first key or click meanwhile, whether that came (from then
+        # on what we are told to send is refused) and when, and the keys and
+        # button ups to drop because their down was dropped.
+        self._held = False
+        self._on_asked: Callable[[], None] | None = None
+        self._asked = False
+        self._asked_at = 0.0
+        self._dropped_keys = set()
+        self._dropped_ups = set()
 
     # ------------------------------------------------------------------
 
@@ -428,6 +441,8 @@ class WinInputHook(InputHook):
             # be translated - never re-processed
             return user32.CallNextHookEx(None, n_code, w_param, l_param)
         kind = "replay" if extra == EXTRA_INFO_REPLAY else "real"
+        if kind == "real" and self._dropped_while_held(vk, down):
+            return 1
 
         # Which physical keys we have actually been shown the *down* of, so
         # an up can tell whether the OS is holding one we never saw pressed.
@@ -459,27 +474,98 @@ class WinInputHook(InputHook):
         return user32.CallNextHookEx(None, n_code, w_param, l_param)
 
     def _mouse_hook_proc(self, n_code, w_param, l_param):
-        """WH_MOUSE_LL: observation only, never consumes. Physical button
-        downs and wheel turns cancel a pending one-shot modifier; our own
-        injected mouse output (sentinel dwExtraInfo) is ignored."""
-        if n_code >= 0 and w_param in MOUSE_CANCEL_MSGS:
+        """WH_MOUSE_LL: observation only, except while hold_input holds.
+        Physical button downs and wheel turns cancel a pending one-shot
+        modifier; our own injected mouse output (sentinel dwExtraInfo) is
+        ignored."""
+        if n_code >= 0 and (w_param in MOUSE_CANCEL_MSGS or w_param in self._dropped_ups):
             mouse = ctypes.cast(
                 l_param, ctypes.POINTER(KBDLLMOUSESTRUCT)).contents
             if int(mouse.dwExtraInfo) not in (
                     self._own_tag, EXTRA_INFO_REPLAY, EXTRA_INFO_AS_IS):
+                if w_param in self._dropped_ups:
+                    self._dropped_ups.discard(w_param)       # its down was dropped
+                    return 1
                 try:
                     if self._on_mouse is not None:
                         self._on_mouse(
                             "wheel" if w_param in MOUSE_WHEEL_MSGS else "button")
                 except Exception:
                     logger.error("Mouse handler raised; event passed through.")
+                if self._still_held() and w_param in MOUSE_UP_OF:
+                    # A click is dropped, with its up: see hold_input.
+                    self._dropped_ups.add(MOUSE_UP_OF[w_param])
+                    self._ask()
+                    return 1
         return user32.CallNextHookEx(None, n_code, w_param, l_param)
+
+    # ------------------------------------------------------------------
+
+    can_hold = True
+
+    #: How long after the person asked for the keyboard back (a key or a
+    #: click while hold_input holds) their keys are dropped at most.
+    HOLD_GRACE = 1.0
+
+    def hold_input(self, on_asked: Callable[[], None]) -> None:
+        """See InputHook.hold_input. Clicks are held only where the mouse
+        hook is installed (`install` with `on_mouse`)."""
+        self._on_asked, self._asked = on_asked, False
+        self._held = True
+
+    def release_input(self) -> None:
+        """See InputHook.release_input."""
+        self._held = False
+        self._asked = False
+        self._on_asked = None
+
+    def _still_held(self) -> bool:
+        """Whether the person's input is held: until released, and a moment
+        after they asked at the latest, though what is sent stays refused."""
+        if self._held and self._asked and (
+                time.monotonic() - self._asked_at > WinInputHook.HOLD_GRACE):
+            logger.warning("Input was still held a moment after the person asked; let go.")
+            self._held = False
+        return self._held
+
+    def _dropped_while_held(self, vk: int, down: bool) -> bool:
+        """Whether a key of the person's is dropped: a press while held, which
+        asks, and later its release. The release of a key pressed before the
+        hold goes on, or it would stay down, and does not ask: it may be the
+        hotkey that started the program's work. The repeats of such a key
+        (downs of a key already down) are dropped, and its release goes on."""
+        if not down:
+            if vk in self._dropped_keys:
+                self._dropped_keys.discard(vk)
+                return True
+            return False
+        if not self._still_held():
+            return False
+        self._ask()
+        if vk not in self._seen_down:
+            self._dropped_keys.add(vk)
+        return True
+
+    def _ask(self) -> None:
+        if self._asked:
+            return
+        self._asked, self._asked_at = True, time.monotonic()
+        if self._on_asked is not None:
+            try:
+                self._on_asked()
+            except Exception:
+                logger.error("The hold's handler raised.")
+
+    def _refuse(self, refused: bool) -> None:
+        if self._asked and refused:
+            raise InputReclaimed("the person asked for the keyboard back")
 
     # ------------------------------------------------------------------
 
     def send(self, events: Sequence[tuple[int, bool]], replay: bool = False) -> None:
         if not events:
             return
+        self._refuse(any(down for _, down in events))
         extra = EXTRA_INFO_REPLAY if replay else self._own_tag
         inputs = (INPUT * len(events))()
         for i, (vk, down) in enumerate(events):
@@ -783,6 +869,8 @@ class WinInputHook(InputHook):
         coordinates too)."""
         if not events:
             return
+        self._refuse(any(event[0] in ("move", "to", "wheel", "hwheel") or event[1]
+                         for event in events))
         extra = EXTRA_INFO_REPLAY if replay else self._own_tag
         cur_x = cur_y = None
         inputs = (INPUT * len(events))()
@@ -838,6 +926,7 @@ class WinInputHook(InputHook):
         n = len(units) // 2
         if n == 0:
             return
+        self._refuse(True)
         inputs = (INPUT * (n * 2))()
         for i in range(n):
             code = int.from_bytes(units[i * 2:i * 2 + 2], "little")

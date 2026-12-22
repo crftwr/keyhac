@@ -30,6 +30,7 @@ class FakeEvent:
         self.event_type = event_type
         self.flags = flags
         self.user_data = 0
+        self.repeat = 0
 
 
 class Harness:
@@ -52,6 +53,8 @@ class Harness:
                 return event.source_id
             if field == Quartz.kCGEventSourceUserData:
                 return event.user_data
+            if field == Quartz.kCGKeyboardEventAutorepeat:
+                return event.repeat
             raise AssertionError(f"unexpected field {field}")
 
         def set_field(event, field, value):
@@ -335,37 +338,52 @@ def held(h):
     return asked
 
 
-def test_held_keys_are_kept_and_the_first_asks(h):
+def shift(h, down):
+    from desktop_io.platform.mac.hook import NX_DEVICELSHIFTKEYMASK
+    return FakeEvent(0x38, HID_ID, h.Q.kCGEventFlagsChanged,
+                     NX_DEVICELSHIFTKEYMASK if down else 0)
+
+
+def test_held_keys_are_dropped_and_the_first_asks(h):
     asked = held(h)
     assert h.deliver(h.real(0x00, True)) is None
+    assert h.deliver(h.real(0x0B, True)) is None
     assert h.deliver(h.real(0x00, False)) is None
     assert asked == [True]           # once, not for every key
-    assert h.keys == [] and h.posted == []
-
-
-def test_kept_keys_stay_while_injected_ones_drain(h):
-    held(h)
-    h.deliver(h.real(0x00, True))
-    h.hook._asked = False            # as if asked and then allowed to go on
-    h.hook.send([(0x04, True)])
-    h.deliver(h.posted[0])           # in-flight drained: nothing re-posted
-    assert len(h.posted) == 1
-    h.tick(3)
-    assert len(h.posted) == 1
-
-
-def test_released_keys_go_out_in_order(h):
-    held(h)
-    h.deliver(h.real(0x00, True))
-    h.deliver(h.real(0x0B, True))
     h.hook.release_input()
-    assert h.posted == []            # the timer sends them
-    h.tick()
-    from desktop_io.platform.mac.hook import REPOST_TAG
-    assert [(e.vk, e.user_data) for e in h.posted] == [(0x00, REPOST_TAG), (0x0B, REPOST_TAG)]
-    for event in list(h.posted):
-        h.deliver(event)
-    assert [k.vk for k in h.keys] == [0x00, 0x0B]
+    assert h.deliver(h.real(0x0B, False)) is None   # its down was dropped
+    h.tick(40)
+    assert h.keys == [] and h.posted == []           # never replayed
+    after = h.real(0x0B, False)
+    assert h.deliver(after) is after                 # the next one passes
+
+
+def test_a_key_pressed_before_the_hold_is_let_go_without_asking(h):
+    """It may be the hotkey that started the program's work."""
+    h.deliver(h.real(0x00, True))
+    asked = held(h)
+    up = h.real(0x00, False)
+    assert h.deliver(up) is up and asked == []
+    h.hook.release_input()
+    # Its repeats are dropped, and still its up goes.
+    h.deliver(h.real(0x01, True))
+    asked = held(h)
+    repeat = h.real(0x01, True)
+    repeat.repeat = 1
+    assert h.deliver(repeat) is None and asked == [True]
+    up = h.real(0x01, False)
+    assert h.deliver(up) is up
+
+
+def test_a_modifier_is_dropped_both_ways_or_let_go(h):
+    asked = held(h)
+    assert h.deliver(shift(h, True)) is None and asked == [True]
+    assert h.deliver(shift(h, False)) is None
+    h.hook.release_input()
+    h.deliver(shift(h, True))                      # pressed before the next hold
+    asked = held(h)
+    up = shift(h, False)
+    assert h.deliver(up) is up and asked == []
 
 
 def test_once_asked_what_is_sent_is_refused_but_ups_go(h):
@@ -386,15 +404,16 @@ def test_once_asked_what_is_sent_is_refused_but_ups_go(h):
     h.hook.send([(0x04, True)])                    # released: goes again
 
 
-def test_the_keys_go_out_a_moment_after_asking_even_if_still_held(h):
+def test_keys_pass_again_a_moment_after_asking_even_if_still_held(h):
     from desktop_io.platform.base import InputReclaimed
     from desktop_io.platform.mac.hook import MacInputHook
     held(h)
     h.deliver(h.real(0x00, True))
     h.tick(int(MacInputHook.HOLD_GRACE / MacInputHook.TIMER_INTERVAL) - 2)
-    assert h.posted == []
+    assert h.deliver(h.real(0x01, True)) is None
     h.tick(3)
-    assert [e.vk for e in h.posted] == [0x00]
+    later = h.real(0x02, True)
+    assert h.deliver(later) is later and h.posted == []
     with pytest.raises(InputReclaimed):            # still refused until released
         h.hook.send([(0x04, True)])
 

@@ -168,7 +168,7 @@ class MacInputHook(InputHook):
     SANITY_CHECK_INTERVAL = 1.0
     FLUSH_REAL_KEY_EVENTS_TIMEOUT = 0.2
     # How long after the person asked for the keyboard back (a key or a
-    # click while hold_input holds) their keys are kept at most.
+    # click while hold_input holds) their keys are dropped at most.
     HOLD_GRACE = 1.0
 
     # One wheel "notch" (the keyhac config unit, from keyhac-win where a
@@ -226,13 +226,15 @@ class MacInputHook(InputHook):
 
         # hold_input: whether the person's input is held, the callback for
         # their first key or click meanwhile, whether that came (from then
-        # on what we are told to send is refused), the time left before the
-        # kept keys go out regardless, and the ups of the clicks dropped.
+        # on what we are told to send is refused), the time left before
+        # their keys pass again regardless, the ups of the clicks dropped,
+        # and the keys whose down was dropped, whose up goes the same way.
         self._held = False
         self._on_asked: Callable[[], None] | None = None
         self._asked = False
         self._hold_grace = 0.0
         self._dropped_ups: set = set()
+        self._dropped_keys: set = set()
 
     # ------------------------------------------------------------------
 
@@ -328,6 +330,7 @@ class MacInputHook(InputHook):
         self._mouse_down_at = {}
         self._held, self._on_asked, self._asked = False, None, False
         self._dropped_ups = set()
+        self._dropped_keys = set()
         logger.info("Keyboard hook uninstalled.")
 
     @property
@@ -397,11 +400,14 @@ class MacInputHook(InputHook):
                 event, Quartz.kCGEventSourceUserData) == REPOST_TAG)
             if is_repost:
                 self._num_pending_reposts = max(self._num_pending_reposts - 1, 0)
-            elif (self._held or self._num_pending_virtual > 0
+            elif self._held and self._dropped_while_held(event_type, event, key_code):
+                return None
+            elif (self._num_pending_virtual > 0
                     or self._num_pending_reposts > 0 or self._deferred_real_events):
                 self._deferred_real_events.append(event)
-                if self._held:
-                    self._ask()
+                return None
+            elif key_code in self._dropped_keys and self._is_release(event_type, event, key_code):
+                self._dropped_keys.discard(key_code)       # its down was dropped
                 return None
 
         while True:  # single-pass block, breakable like Swift's labeled do
@@ -665,14 +671,14 @@ class MacInputHook(InputHook):
             if self._event_tap is not None and not Quartz.CGEventTapIsEnabled(self._event_tap):
                 self._restore_hook()
 
-        # hold_input: the kept keys go out once released, and a moment after
-        # the person asked at the latest.
+        # hold_input: the person's keys pass again a moment after they asked
+        # at the latest, though what the program sends stays refused.
         if self._held and self._asked:
             self._hold_grace -= MacInputHook.TIMER_INTERVAL
             if self._hold_grace <= 0.0:
                 logger.warning("Input was still held a moment after the person asked; let go.")
                 self._held = False
-        if (not self._held and self._deferred_real_events
+        if (self._deferred_real_events
                 and self._num_pending_virtual == 0 and self._num_pending_reposts == 0):
             self._flush_real_key_events()
 
@@ -695,11 +701,10 @@ class MacInputHook(InputHook):
     def _flush_real_key_events(self):
         """Re-post the deferred real events.  Called when everything in flight
         has drained, or by the watchdog when something never returned (which
-        is also why the counters are cleared unconditionally here).
-        While hold_input holds, they stay, and the timer sends them later."""
+        is also why the counters are cleared unconditionally here)."""
         self._num_pending_virtual = 0
         self._num_pending_reposts = 0
-        if self._deferred_real_events and not self._held:
+        if self._deferred_real_events:
             deferred = self._deferred_real_events
             self._deferred_real_events = []
             for event in deferred:
@@ -715,18 +720,43 @@ class MacInputHook(InputHook):
     can_hold = True
 
     def hold_input(self, on_asked: Callable[[], None]) -> None:
-        """See InputHook.hold_input. The keys are kept in the queue that
-        orders real keys behind injected ones, and go out as its re-posts."""
+        """See InputHook.hold_input."""
         self._on_asked, self._asked = on_asked, False
         self._hold_grace = MacInputHook.HOLD_GRACE
         self._held = True
 
     def release_input(self) -> None:
-        """See InputHook.release_input. The timer sends the kept keys, on
-        the hook's thread, which is the one that adds to them."""
+        """See InputHook.release_input."""
         self._held = False
         self._asked = False
         self._on_asked = None
+
+    def _is_release(self, event_type, event, key_code) -> bool:
+        if event_type == Quartz.kCGEventKeyUp:
+            return True
+        if event_type == Quartz.kCGEventFlagsChanged:
+            changed = _KEYCODE_FLAGS.get(key_code, 0)
+            return bool(changed) and not Quartz.CGEventGetFlags(event) & changed
+        return False
+
+    def _dropped_while_held(self, event_type, event, key_code) -> bool:
+        """Whether a key of the person's is dropped while held: a press, which
+        asks, and later its release. The release of a key pressed before the
+        hold goes on, or it would stay down, and does not ask: it may be the
+        hotkey that started the program's work. The repeats of such a key are
+        dropped, and its release still goes on."""
+        if event_type == Quartz.kCGEventFlagsChanged and not _KEYCODE_FLAGS.get(key_code, 0):
+            return False                     # no modifier this engine knows
+        if self._is_release(event_type, event, key_code):
+            if key_code in self._dropped_keys:
+                self._dropped_keys.discard(key_code)
+                return True
+            return False
+        self._ask()
+        if not (event_type == Quartz.kCGEventKeyDown and Quartz.CGEventGetIntegerValueField(
+                event, Quartz.kCGKeyboardEventAutorepeat)):
+            self._dropped_keys.add(key_code)
+        return True
 
     def _ask(self) -> None:
         if self._asked:
