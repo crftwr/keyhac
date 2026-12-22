@@ -10,6 +10,12 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Callable, Sequence
 
+#: The mark on what a hook with `InputHook.as_is` sends, the same on both
+#: systems: `dwExtraInfo` on Windows, `kCGEventSourceUserData` on macOS. Every
+#: hook of this package lets an event so marked pass untranslated, whoever
+#: sent it, so a program not built on this package can set it too. "DIO" 0x01.
+AS_IS_MARK = 0x44494F01
+
 
 class InputReclaimed(RuntimeError):
     """Raised instead of sending input: the person has asked for the keyboard

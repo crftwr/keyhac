@@ -37,7 +37,7 @@ Consequences for the shared engine:
    `dwExtraInfo` signatures).
 4. Another program's synthesized keys count as the person's, so bindings apply to them.
    A program on `desktop_io` whose keys are meant for the application as they are sets
-   `InputHook.as_is`; its output then carries a mark of its own (`0x4B484303`, in
+   `InputHook.as_is`; its output then carries a mark of its own (`AS_IS_MARK`, `0x44494F01`, in
    `dwExtraInfo` on Windows and in `kCGEventSourceUserData` on macOS) that every hook of
    the package lets through. Seen with Yorozu: its Ctrl-A and Ctrl-V were translated by a
    Keyhac running beside it, and text went into the wrong place.

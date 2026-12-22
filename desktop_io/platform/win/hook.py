@@ -33,7 +33,7 @@ import sys
 import time
 from typing import Callable, Sequence
 
-from desktop_io.platform.base import InputHook, InputReclaimed, KeyEvent
+from desktop_io.platform.base import AS_IS_MARK, InputHook, InputReclaimed, KeyEvent
 from desktop_io.const import (
     MODKEY_ALT, MODKEY_ALT_L, MODKEY_ALT_R,
     MODKEY_CMD, MODKEY_CMD_L, MODKEY_CMD_R,
@@ -114,10 +114,10 @@ if sys.platform == "win32":
     SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN = 78, 79
 
     # dwExtraInfo signatures to classify our own injected events. One series
-    # with the macOS tags (platform/mac/hook.py), which have 0x03 and 0x04.
+    # with the macOS re-post tag (platform/mac/hook.py), which has 0x04.
     EXTRA_INFO_OWN = 0x4B484301    # "KHC" 0x01
     EXTRA_INFO_REPLAY = 0x4B484302  # "KHC" 0x02
-    EXTRA_INFO_AS_IS = 0x4B484303   # "KHC" 0x03: InputHook.as_is, whoever sent it
+    EXTRA_INFO_AS_IS = AS_IS_MARK   # InputHook.as_is, whoever sent it
 
     # Keys that need KEYEVENTF_EXTENDEDKEY when injected
     EXTENDED_VKS = frozenset([
