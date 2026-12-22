@@ -60,7 +60,7 @@ ROOT = HERE.parent
 
 #: Ours, so staged from this checkout's environment rather than installed:
 #: the packages a run tests along with Keyhac.
-STAGED = ("puikit",)
+STAGED = ("puikit", "desktop_io")
 
 #: Ours that only the test suite needs - staged too in a development test run.
 TEST_STAGED = ("quality_loop",)
@@ -212,8 +212,7 @@ class Guest(ql.Guest):
         quality-loop runs in the guest."""
         stage = super().stage(prefix)
         ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
-        for name in ("keyhac", "desktop_io"):
-            shutil.copytree(ROOT / name, stage / name, ignore=ignore)
+        shutil.copytree(ROOT / "keyhac", stage / "keyhac", ignore=ignore)
         (stage / "qa").mkdir()
         shutil.copy2(HERE / "daemon.py", stage / "qa" / "daemon.py")
         lib = stage / "lib"
@@ -226,7 +225,7 @@ class Guest(ql.Guest):
     def test_stage(self, packages: str = "local") -> pathlib.Path:
         """For the test suite: quality-loop's stage, with this working tree as
         git sees it in <stage>/tree and, in a development run, our packages in
-        <stage>/lib (PuiKit, quality-loop)."""
+        <stage>/lib (PuiKit, desktop-io, quality-loop)."""
         stage = ql.Guest.stage(self, "keyhac-test-")
         for name in working_tree():
             target = stage / "tree" / name

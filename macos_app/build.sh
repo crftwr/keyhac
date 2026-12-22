@@ -304,14 +304,21 @@ log_success "Executable copied and permissions set"
 log_info "Step 3: Copying resources..."
 
 # Copy Keyhac Python source.
-# Keyhac is two packages, keyhac/ and the desktop_io/ it is built on. Both land
-# at the Resources root and Resources/ goes on sys.path — the launcher then imports
-# "keyhac.main" directly.
+# keyhac/ from this tree, and desktop_io/, the desktop layer it is built on,
+# from wherever the venv imports it: a DESKTOP_IO_DIR checkout installed
+# editable, or the release from PyPI. Both land at the Resources root and
+# Resources/ goes on sys.path — the launcher then imports "keyhac.main" directly.
 log_info "Copying Keyhac Python source"
-for package in keyhac desktop_io; do
-    rm -rf "${RESOURCES_DIR_BUNDLE:?}/${package}"
-    cp -R "${PROJECT_ROOT}/${package}" "${RESOURCES_DIR_BUNDLE}/${package}"
-done
+DESKTOP_IO_SRC=$("${VENV_PYTHON}" -c "import desktop_io, os; print(os.path.dirname(os.path.abspath(desktop_io.__file__)))" 2>/dev/null)
+if [ -z "${DESKTOP_IO_SRC}" ] || [ ! -d "${DESKTOP_IO_SRC}" ]; then
+    log_error "desktop-io not importable from the venv (resolved source: '${DESKTOP_IO_SRC}')."
+    log_error "Install it first: make install-desktop-io"
+    exit 1
+fi
+rm -rf "${RESOURCES_DIR_BUNDLE:?}/keyhac" "${RESOURCES_DIR_BUNDLE:?}/desktop_io"
+cp -R "${PROJECT_ROOT}/keyhac" "${RESOURCES_DIR_BUNDLE}/keyhac"
+cp -R "${DESKTOP_IO_SRC}" "${RESOURCES_DIR_BUNDLE}/desktop_io"
+log_info "  Copied desktop-io from ${DESKTOP_IO_SRC}"
 # The working tree's caches hold bytecode for whatever Pythons ran the tests
 # (2.5.0 shipped cpython-313 files); compiled fresh below.
 find "${RESOURCES_DIR_BUNDLE}/keyhac" "${RESOURCES_DIR_BUNDLE}/desktop_io" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
@@ -1143,6 +1150,20 @@ if [ -n "${PUIKIT_LICENSE}" ] && [ -f "${PUIKIT_LICENSE}" ]; then
     NOTICES_EXTRAS+=(--extra "PuiKit (MIT License)=${PUIKIT_LICENSE}")
 else
     log_error "PuiKit LICENSE not found (looked for ${PUIKIT_PARENT}/LICENSE and puikit-*.dist-info under ${PUIKIT_PARENT})"
+    exit 1
+fi
+
+# desktop-io's LICENSE, found the same two ways as PuiKit's.
+DESKTOP_IO_PARENT="$(dirname "${DESKTOP_IO_SRC}")"
+DESKTOP_IO_LICENSE="${DESKTOP_IO_PARENT}/LICENSE"
+if [ ! -f "${DESKTOP_IO_LICENSE}" ]; then
+    DESKTOP_IO_LICENSE="$(find "${DESKTOP_IO_PARENT}" -maxdepth 3 -ipath '*desktop_io-*.dist-info*' \
+                          -iname 'LICEN[SC]E*' -type f 2>/dev/null | head -n 1)"
+fi
+if [ -n "${DESKTOP_IO_LICENSE}" ] && [ -f "${DESKTOP_IO_LICENSE}" ]; then
+    NOTICES_EXTRAS+=(--extra "desktop-io (MIT License)=${DESKTOP_IO_LICENSE}")
+else
+    log_error "desktop-io LICENSE not found (looked for ${DESKTOP_IO_PARENT}/LICENSE and desktop_io-*.dist-info under ${DESKTOP_IO_PARENT})"
     exit 1
 fi
 

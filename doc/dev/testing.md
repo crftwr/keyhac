@@ -6,7 +6,7 @@ live on each OS.
 ## Test layers
 
 - **Engine (pure Python, CI-safe)**: `.venv/bin/python -m pytest` — the keymap engine
-  runs against scripted fakes (`desktop_io/platform/fake.py`), no OS access, no
+  runs against scripted fakes (desktop-io's `desktop_io/platform/fake.py`), no OS access, no
   permissions. Key expressions, modifier planes, one-shot, multi-stroke, user
   modifiers, replace_key, focus conditions, InputContext reconciliation, mouse
   translation, replay normalization.

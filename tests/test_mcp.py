@@ -810,6 +810,42 @@ def test_find_elements_names_each_matchs_ancestors(registry):
     assert "path=AXWindow(Translate)/AXTabGroup(Target)" in text
 
 
+class _TreeElement:
+    """An element in the shape the platform UIElements present (as desktop-io's
+    tests/test_uitree.py has it)."""
+
+    def __init__(self, role=None, name=None, value=None, identifier=None,
+                 children=(), key=None):
+        self._describe = {"role": role, "name": name, "value": value,
+                          "identifier": identifier, "rect": None}
+        self._children = list(children)
+        self._key = key
+
+    def describe(self):
+        return dict(self._describe)
+
+    def children(self):
+        return list(self._children)
+
+    def identity_key(self):
+        return self._key
+
+
+def _table_with_shared_cells():
+    """A table whose cells are children of a row *and* of a column, as WebKit
+    hands one back."""
+    def cell(text, key):
+        return _TreeElement("AXCell", key=key, children=[
+            _TreeElement("AXStaticText", value=text, key=f"{key}-t")])
+    cells = [[cell(f"r{r}c{c}", f"{r}:{c}") for c in range(2)] for r in range(2)]
+    rows = [_TreeElement("AXRow", key=f"row{r}", children=cells[r]) for r in range(2)]
+    columns = [_TreeElement("AXColumn", key=f"col{c}",
+                            children=[cells[r][c] for r in range(2)])
+               for c in range(2)]
+    return _TreeElement("AXTable", identifier="results", key="table",
+                        children=rows + columns)
+
+
 def test_the_parent_index_follows_the_walk_that_was_searched():
     """The ancestor path describes the reported tree: a deduped shared cell
     hangs from the side the walk reached first, and a roles= filter's
@@ -817,9 +853,8 @@ def test_the_parent_index_follows_the_walk_that_was_searched():
     caller cannot see. Built per search, not kept on UINode (#92)."""
     from keyhac.core.uitree import get_ui_tree
     from keyhac.mcp.tools import _ancestor_path, _parents
-    from tests.test_uitree import table_with_shared_cells
 
-    tree = get_ui_tree(table_with_shared_cells())
+    tree = get_ui_tree(_table_with_shared_cells())
     parents = _parents(tree)
     row = tree.children[0]
     a_cell = row.children[0]
@@ -829,7 +864,7 @@ def test_the_parent_index_follows_the_walk_that_was_searched():
     assert _ancestor_path(a_cell.children[0], parents) == \
         "AXTable(#results)/AXRow/AXCell"
 
-    texts = get_ui_tree(table_with_shared_cells(), roles="AXStaticText")
+    texts = get_ui_tree(_table_with_shared_cells(), roles="AXStaticText")
     parents = _parents(texts)
     assert all(parents[id(n)] is texts for n in texts.children)
 

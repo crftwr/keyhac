@@ -52,14 +52,15 @@ Rules:
 
 ### `desktop_io`: the part that is not Keyhac's
 
-`desktop_io/` is everything that reads and drives the desktop: the platform layer, the
+`desktop_io` is everything that reads and drives the desktop: the platform layer, the
 element tree, the waits, clicks and field writes on it, key output, and `Runtime`, which
 holds the platform services, the engine lock and the main-thread dispatcher. It is a
-package of its own so that an application without key tables can use it, and is meant to
-become a distribution of its own, `desktop-io`.
+distribution of its own, `desktop-io` (crftwr/desktop-io), so that an application
+without key tables can use it; Yorozu does. It was Keyhac's `desktop_io/` until then,
+and the module paths below are its.
 
-- **It never imports `keyhac`**, inside functions included. `tests/test_runtime.py`
-  checks that, and runs it with `keyhac` absent.
+- **It never imports `keyhac`**, inside functions included. desktop-io's
+  `tests/test_runtime.py` checks that, and runs it with `keyhac` absent.
 - `Keymap` derives from `Runtime` and adds the key tables.
 - What it needs from the application it is told: the logger name
   (`desktop_io.log.set_root`), the packages whose deprecated use is not reported
