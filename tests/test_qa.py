@@ -461,10 +461,14 @@ def test_a_mac_guest_needs_the_images_python_named(tmp_path):
     assert mac.python == "/usr/local/bin/python3.14"
 
 
-def test_a_mac_guest_starts_the_daemon_as_the_suite_runs(tmp_path):
+def test_a_mac_guest_starts_the_daemon_as_the_suite_runs(tmp_path, monkeypatch):
     """The image's Python and a fresh venv run qa/daemon.py over SSH, with the
     staged PuiKit on PYTHONPATH - not Keyhac.app."""
+    import guest
     from guest import Guest
+    # What the venv gets is read from the host's install, which a guest running
+    # this suite does not have: PuiKit is staged there, without its metadata.
+    monkeypatch.setattr(guest, "third_party_requirements", lambda *a, **k: [])
     mac = Guest("some-vm", tmp_path, "/Volumes/My Shared Files/qa")
     mac._windows = False
     stage = tmp_path / "keyhac-qa-stage-x"

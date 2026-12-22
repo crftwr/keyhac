@@ -215,9 +215,12 @@ $(VENV_STAMP): pyproject.toml $(if $(PUIKIT_DIR),$(PUIKIT_DIR)/pyproject.toml) \
 		"$$best" -m venv $(VENV) || exit 1; \
 	fi
 	$(VENV_PYTHON) -m pip install --upgrade pip
+	$(VENV_PIP) install -e ".[$(EXTRAS)]"
+	@# After Keyhac, not before: an editable checkout's metadata keeps the
+	@# version it had when installed, so a raised puikit>= / desktop-io>= floor
+	@# makes pip replace it with a release from PyPI. These put it back.
 	@$(MAKE) install-puikit
 	@$(MAKE) install-desktop-io
-	$(VENV_PIP) install -e ".[$(EXTRAS)]"
 	@touch $(VENV_STAMP)
 
 venv: $(VENV_STAMP)
