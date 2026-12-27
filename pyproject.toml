@@ -96,8 +96,11 @@ dependencies = [
     # The desktop layer Keyhac is built on: the platform hooks, the element
     # tree, the waits, clicks and field writes. It was Keyhac's own desktop_io/
     # until it became a distribution of its own (crftwr/desktop-io); 0.1.0 is
-    # its first release, the code Keyhac carried before the split.
-    "desktop-io>=0.1.0",
+    # its first release, the code Keyhac carried before the split. 0.1.1: an
+    # action's ui.at_point() on Keyhac's own status item no longer hit-tests
+    # Keyhac's own process off the main thread (a crash), and ui.menu()
+    # follows a path one level at a time.
+    "desktop-io>=0.1.1",
     # 13.1: a Python CGEventTap callback no longer leaks every event it
     # returns (ronaldoussoren/pyobjc#695) - each keystroke passed through.
     'pyobjc-framework-Cocoa>=13.1; sys_platform == "darwin"',
