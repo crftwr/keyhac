@@ -216,9 +216,9 @@ CODESIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
 # Notarization (optional; requires CODESIGN_IDENTITY). Set to the name of a
 # notarytool keychain profile to submit the signed .app to Apple's notary
 # service and staple the ticket. Create the profile once with:
-#   xcrun notarytool store-credentials "Keyhac-Notary" \
+#   xcrun notarytool store-credentials "crftwr-Notary" \
 #       --apple-id you@example.com --team-id TEAMID --password <app-specific-pw>
-# then build with: NOTARY_PROFILE="Keyhac-Notary"
+# then build with: NOTARY_PROFILE="crftwr-Notary"
 NOTARY_PROFILE="${NOTARY_PROFILE:-}"
 
 # Version number (can be overridden by environment variable). Defaults to the
