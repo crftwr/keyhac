@@ -89,7 +89,7 @@ def configure(keymap):
 
 ## インストール
 
-- **macOS 12 以降**: [Releases](https://github.com/crftwr/keyhac/releases) から
+- **macOS 14 以降**: [Releases](https://github.com/crftwr/keyhac/releases) から
   `Keyhac-<version>-macos.dmg` をダウンロードし、Keyhac.app をアプリケーションフォルダーにドラッグして起動します。
   Homebrew でもインストールできます:
   `brew install --cask crftwr/tap/keyhac`。求められたらアクセシビリティ権限を許可してください（キーボードフックに必要です）。
