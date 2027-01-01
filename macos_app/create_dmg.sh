@@ -126,7 +126,7 @@ create_install_doc() {
 
 ## Requirements
 
-- macOS 12 (Monterey) or later
+- macOS 14 (Sonoma) or later
 - No additional software installation required
 
 ## Troubleshooting

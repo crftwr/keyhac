@@ -4,7 +4,7 @@
 
 ## 動作環境
 
-- **macOS 12 以降**、または
+- **macOS 14 以降**、または
 - **Windows 10 / 11（64 ビット）**、x64 または Arm。
 
 Keyhac はすべてお使いのマシン上で動きます。インターネットには一切接続しません。更新の確認もテレメトリもありません。
@@ -20,8 +20,7 @@ Keyhac はすべてお使いのマシン上で動きます。インターネッ�
 2. Keyhac を起動します。メニューバーアプリなので、メニューバーのキーキャップのアイコンを探してください。
    Dock にアイコンはありません。
 3. 初回起動時、macOS が **アクセシビリティ権限** を求めます
-   （System Settings → Privacy & Security → Accessibility。macOS 12 では System
-   Preferences → Security & Privacy → Privacy → Accessibility）。Keyhac のキーボードフックは
+   （System Settings → Privacy & Security → Accessibility）。Keyhac のキーボードフックは
    これがないと動きません。権限はアプリのバンドルに結び付いているので、更新後も保持されます。
 
 ログイン時に Keyhac を起動するには、System Settings → General → Login Items に
@@ -161,8 +160,7 @@ USB メモリで Keyhac を使う場合や、独立した複数の環境を並�
 ## アンインストール
 
 - **macOS**: Keyhac を終了し、Keyhac.app と `~/.keyhac` を削除して、
-  System Settings → Privacy & Security → Accessibility にある Accessibility のエントリを削除します
-  （macOS 12 では System Preferences → Security & Privacy → Privacy）。
+  System Settings → Privacy & Security → Accessibility にある Accessibility のエントリを削除します。
 - **Windows (Microsoft Store)**: Keyhac を終了し、Settings → Apps → Installed apps から
   アンインストールして（または `winget uninstall Keyhac`）、`~/.keyhac` を削除します。
 - **Windows (zip)**: Keyhac を終了し、展開したフォルダーと `~/.keyhac` を削除して、
